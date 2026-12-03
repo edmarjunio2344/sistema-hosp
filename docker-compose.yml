@@ -107,6 +107,19 @@ services:
     ports:
       - "5173:80"
 
+  adminer:
+    image: adminer:latest
+    container_name: rdt-adminer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: pepa-linha
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+
 volumes:
   rdt_pgdata:
   rdt_redisdata:
