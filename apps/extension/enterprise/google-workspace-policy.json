@@ -1,0 +1,13 @@
+{
+  "_comentario": "Aplicar no Google Admin Console > Dispositivos > Chrome > Apps e extensões > Usuários e navegadores",
+  "ExtensionInstallForcelist": [
+    "SUBSTITUIR_PELO_ID_DA_EXTENSAO_NA_CHROME_WEB_STORE;https://clients2.google.com/service/update2/crx"
+  ],
+  "ExtensionSettings": {
+    "SUBSTITUIR_PELO_ID_DA_EXTENSAO_NA_CHROME_WEB_STORE": {
+      "installation_mode": "force_installed",
+      "toolbar_pin": "force_pinned",
+      "update_url": "https://intranet.empresa.com.br/chrome-ext/update-manifest.xml"
+    }
+  }
+}

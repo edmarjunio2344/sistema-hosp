@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false,
+    "baseUrl": ".",
+    "paths": {
+      "@electric-sql/pglite/contrib/*": [
+        "../../node_modules/@electric-sql/pglite/dist/contrib/*.d.ts"
+      ],
+      "@electric-sql/pglite/nodefs": [
+        "../../node_modules/@electric-sql/pglite/dist/fs/nodefs.d.ts"
+      ]
+    },
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "include": ["src/**/*"]
+}

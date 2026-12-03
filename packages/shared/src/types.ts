@@ -1,0 +1,366 @@
+import {
+  CategoryScope,
+  CommentEventType,
+  DemandPriority,
+  DemandRelationType,
+  DemandStatus,
+  OriginChannel,
+  OriginSurface,
+  TrainingLevel,
+  TrainingVersionStatus,
+  UserRole,
+} from './enums';
+
+export interface UserDto {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  departmentId: string | null;
+  departmentName?: string | null;
+  allowedDepartmentIds?: string[];
+  allowedDepartmentNames?: string[];
+  twoFactorEnabled: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface UserInviteDto {
+  id: string;
+  token: string;
+  departmentId: string;
+  departmentName: string;
+  role: UserRole;
+  createdByName: string;
+  emailHint: string | null;
+  maxUses: number;
+  usesCount: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface DepartmentDto {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+}
+
+export interface SystemDto {
+  id: string;
+  name: string;
+  slug: string;
+  mappedDomains: string[];
+  description: string | null;
+  isActive: boolean;
+}
+
+export interface CategoryDto {
+  id: string;
+  name: string;
+  scope: CategoryScope;
+  isActive: boolean;
+}
+
+export interface DemandRelationDto {
+  id: string;
+  relationType: DemandRelationType;
+  direction: 'OUTGOING' | 'INCOMING';
+  relatedDemandId: string;
+  relatedDemandCode: string;
+  relatedDemandTitle: string;
+  relatedDemandStatus: DemandStatus;
+  createdAt: string;
+}
+
+export interface DemandCommentDto {
+  id: string;
+  demandId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  eventType: CommentEventType;
+  contentHtml: string;
+  contentPlain: string;
+  correctsCommentId: string | null;
+  correctedByIds: string[];
+  originSurface: OriginSurface;
+  createdAt: string;
+}
+
+export interface AttachmentDto {
+  id: string;
+  demandId: string | null;
+  commentId: string | null;
+  trainingStepId: string | null;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256Hash: string;
+  replacesAttachmentId: string | null;
+  uploadedById: string;
+  uploadedByName: string;
+  createdAt: string;
+}
+
+export interface DemandSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  priority: DemandPriority;
+  status: DemandStatus;
+  originChannel: OriginChannel;
+  originEvidence: string;
+  requesterId: string;
+  requesterName: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  departmentId: string;
+  departmentName: string;
+  systemId: string | null;
+  systemName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  tags: string[];
+  requestedAt: string;
+  dueDate: string | null;
+  completedAt: string | null;
+  underAuditHold: boolean;
+  deletedAt: string | null;
+  deletionReason: string | null;
+  commentsCount: number;
+  attachmentsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemandDetailDto extends DemandSummaryDto {
+  descriptionHtml: string;
+  descriptionPlain: string;
+  createdById: string;
+  createdByName: string;
+  deletedByName: string | null;
+  comments: DemandCommentDto[];
+  attachments: AttachmentDto[];
+  relations: DemandRelationDto[];
+}
+
+export interface AuditLogDto {
+  seqId: number;
+  id: string;
+  occurredAt: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorEmailSnapshot: string;
+  actorRoleSnapshot: string;
+  ipAddress: string;
+  userAgent: string;
+  originSurface: OriginSurface;
+  entityType: string;
+  entityId: string;
+  action: string;
+  previousValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown> | null;
+  reason: string | null;
+  prevHash: string;
+  entryHash: string;
+}
+
+export interface IntegrityIssueDto {
+  seqId: number;
+  auditId?: string;
+  issueType: 'SEQUENCE_GAP' | 'PREV_HASH_MISMATCH' | 'ENTRY_HASH_TAMPERED';
+  details: string;
+  expectedHash?: string;
+  actualHash?: string;
+}
+
+export interface IntegrityVerificationReportDto {
+  valid: boolean;
+  verifiedAt: string;
+  totalEntriesChecked: number;
+  firstEntryAt: string | null;
+  lastEntryAt: string | null;
+  lastEntryHash: string | null;
+  issues: IntegrityIssueDto[];
+}
+
+export interface AttachmentVerifyDto {
+  attachmentId: string;
+  originalName: string;
+  expectedSha256: string;
+  actualSha256: string;
+  valid: boolean;
+  verifiedAt: string;
+}
+
+export interface SearchDemandItemDto extends DemandSummaryDto {
+  relevanceScore: number;
+  headlineTitle: string;
+  headlineSnippet: string;
+  matchedIn: string[];
+}
+
+export interface SearchDemandsResponseDto {
+  items: SearchDemandItemDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  tookMs: number;
+}
+
+export interface SavedSearchDto {
+  id: string;
+  name: string;
+  queryParams: Record<string, string>;
+  createdAt: string;
+}
+
+export interface ImageHighlightAnnotation {
+  id: string;
+  type: 'rect' | 'arrow' | 'badge' | 'blur';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color?: string;
+  label?: string;
+}
+
+export interface TrainingStepDto {
+  id: string;
+  stepOrder: number;
+  title: string;
+  contentHtml: string;
+  contentPlain: string;
+  alertBoxText: string | null;
+  alertSeverity: 'INFO' | 'ATENCAO' | 'CRITICO' | null;
+  videoUrl: string | null;
+  imageAttachmentId: string | null;
+  imageOriginalName?: string | null;
+  imageSha256?: string | null;
+  imageHighlights: ImageHighlightAnnotation[];
+}
+
+export interface TrainingQuizQuestionDto {
+  id: string;
+  questionOrder: number;
+  questionText: string;
+  options: string[];
+  correctOptionIndex?: number;
+}
+
+export interface TrainingVersionDto {
+  id: string;
+  trainingId: string;
+  versionNumber: number;
+  title: string;
+  summary: string;
+  status: TrainingVersionStatus;
+  changelog: string;
+  quizRequired: boolean;
+  minQuizScore: number;
+  authorId: string;
+  authorName: string;
+  reviewerName: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  steps?: TrainingStepDto[];
+  quizQuestions?: TrainingQuizQuestionDto[];
+  myAcknowledgment?: TrainingAcknowledgmentDto | null;
+}
+
+export interface TrainingSummaryDto {
+  id: string;
+  code: string;
+  systemId: string | null;
+  systemName: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  processName: string;
+  level: TrainingLevel;
+  currentPublishedVersionId: string | null;
+  latestVersionId: string;
+  latestVersionNumber: number;
+  latestTitle: string;
+  latestSummary: string;
+  latestStatus: TrainingVersionStatus;
+  publishedVersionNumber: number | null;
+  publishedTitle: string | null;
+  acknowledgmentsCount: number;
+  acknowledgedByMe: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrainingDetailDto extends TrainingSummaryDto {
+  versions: TrainingVersionDto[];
+  activeVersion: TrainingVersionDto;
+}
+
+export interface TrainingAcknowledgmentDto {
+  id: string;
+  trainingVersionId: string;
+  versionNumber?: number;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  departmentName: string | null;
+  confirmedRead: boolean;
+  quizScore: number | null;
+  quizPassed: boolean | null;
+  ipAddress: string;
+  proofHash: string;
+  acknowledgedAt: string;
+}
+
+export interface NotificationDto {
+  id: string;
+  type: 'DUE_SOON' | 'OVERDUE' | 'ASSIGNED' | 'COMMENTED' | 'TRAINING_PUBLISHED';
+  title: string;
+  body: string;
+  linkUrl: string | null;
+  readAt: string | null;
+  emailedAt: string | null;
+  createdAt: string;
+}
+
+export interface RetentionPolicyDto {
+  id: string;
+  entityScope: string;
+  label: string;
+  retentionDays: number;
+  autoAnonymizeEnabled: boolean;
+  blockUnderAuditHold: boolean;
+  updatedAt: string;
+}
+
+export interface ReportsOverviewDto {
+  generatedAt: string;
+  totals: {
+    activeDemands: number;
+    openDemands: number;
+    completedDemands: number;
+    overdueDemands: number;
+    softDeletedDemands: number;
+    underAuditHold: number;
+    publishedTrainings: number;
+    totalAcknowledgments: number;
+  };
+  byStatus: Array<{ status: DemandStatus; count: number }>;
+  byPriority: Array<{ priority: DemandPriority; count: number }>;
+  byDepartment: Array<{ departmentName: string; total: number; open: number; overdue: number }>;
+  bySystem: Array<{ systemName: string; total: number; open: number }>;
+  byPerson: Array<{ userId: string; userName: string; assignedTotal: number; completedTotal: number; requestedTotal: number }>;
+  byMonth: Array<{ month: string; created: number; completed: number }>;
+  trainingCompliance: Array<{
+    trainingId: string;
+    code: string;
+    title: string;
+    versionNumber: number;
+    acknowledgmentsCount: number;
+    activeUsersCount: number;
+  }>;
+}
+

@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Gestão de Comunicação",
+  "short_name": "Gestão Com.",
+  "version": "1.0.0",
+  "description": "Gestão de Comunicação — Registre informações importantes com print em 1 clique, pesquise o histórico entre setores e consulte procedimentos.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Gestão de Comunicação",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "sidePanel",
+    "storage",
+    "notifications",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://localhost:3333/*",
+    "http://127.0.0.1:3333/*"
+  ]
+}

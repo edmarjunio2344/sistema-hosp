@@ -1,0 +1,23 @@
+{
+  "name": "registro-demandas-treinamentos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma corporativa Registro de Demandas e Treinamentos com trilha de auditoria Hash Chain e Extensão Chrome MV3",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev-all.mjs",
+    "build:shared": "npm --workspace=@rdt/shared run build",
+    "build:extension": "npm --workspace=@rdt/shared run build && npm --workspace=@rdt/extension run build",
+    "dev:api": "npm --workspace=@rdt/shared run build && npm --workspace=@rdt/api run dev",
+    "dev:web": "npm --workspace=@rdt/web run dev",
+    "build": "npm --workspace=@rdt/shared run build && npm --workspace=@rdt/api run build && npm --workspace=@rdt/web run build && npm --workspace=@rdt/extension run build",
+    "seed": "npm --workspace=@rdt/shared run build && npm --workspace=@rdt/api run seed",
+    "test": "npm --workspace=@rdt/shared run build && npm --workspace=@rdt/api run test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

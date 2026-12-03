@@ -1,0 +1,10 @@
+Windows Registry Editor Version 5.00
+
+; Política GPO para instalação forçada da Extensão Chrome Corporativa (Chrome Enterprise)
+; Substitua <EXTENSION_ID> pelo ID gerado ao empacotar a extensão (.crx) ou publicado de forma privada na Chrome Web Store.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"1"="<EXTENSION_ID>;https://intranet.empresa.com.br/chrome-ext/update-manifest.xml"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallAllowlist]
+"1"="<EXTENSION_ID>"
