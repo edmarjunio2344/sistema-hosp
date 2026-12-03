@@ -3,24 +3,32 @@
 -- ============================================================================
 
 -- 1. Índices de Busca Full-Text e Trigram (tolerante a acentos e erros leves de digitação)
+CREATE OR REPLACE FUNCTION f_unaccent(text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE STRICT PARALLEL SAFE
+AS $$
+  SELECT unaccent($1)
+$$;
+
 CREATE INDEX IF NOT EXISTS idx_demands_fts_pt
   ON demands USING GIN (
     to_tsvector(
       'portuguese',
-      unaccent(coalesce(code, '') || ' ' || coalesce(title, '') || ' ' || coalesce(description_plain, '') || ' ' || coalesce(origin_evidence, '') || ' ' || coalesce(tags::text, ''))
+      f_unaccent(coalesce(code, '') || ' ' || coalesce(title, '') || ' ' || coalesce(description_plain, '') || ' ' || coalesce(origin_evidence, '') || ' ' || coalesce(tags::text, ''))
     )
   );
 
 CREATE INDEX IF NOT EXISTS idx_demands_title_trgm
-  ON demands USING GIN (unaccent(lower(title)) gin_trgm_ops);
+  ON demands USING GIN (f_unaccent(lower(title)) gin_trgm_ops);
 
 CREATE INDEX IF NOT EXISTS idx_demand_comments_fts_pt
   ON demand_comments USING GIN (
-    to_tsvector('portuguese', unaccent(coalesce(content_plain, '')))
+    to_tsvector('portuguese', f_unaccent(coalesce(content_plain, '')))
   );
 
 CREATE INDEX IF NOT EXISTS idx_attachments_name_trgm
-  ON attachments USING GIN (unaccent(lower(original_name)) gin_trgm_ops);
+  ON attachments USING GIN (f_unaccent(lower(original_name)) gin_trgm_ops);
 
 -- 2. Buscas Salvas por Usuário
 CREATE TABLE IF NOT EXISTS saved_searches (
