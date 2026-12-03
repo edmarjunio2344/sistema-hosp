@@ -28,33 +28,6 @@ services:
     volumes:
       - rdt_redisdata:/data
 
-  minio:
-    image: minio/minio:latest
-    container_name: rdt-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin123
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - rdt_miniodata:/data
-
-  minio-init:
-    image: minio/mc:latest
-    container_name: rdt-minio-init
-    depends_on:
-      - minio
-    entrypoint: >
-      /bin/sh -c "
-      sleep 3;
-      mc alias set local http://minio:9000 minioadmin minioadmin123;
-      mc mb --ignore-existing local/rdt-evidencias;
-      exit 0;
-      "
-
   mailpit:
     image: axllent/mailpit:latest
     container_name: rdt-mailpit
@@ -72,8 +45,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_started
       redis:
         condition: service_started
     environment:
@@ -82,12 +53,8 @@ services:
       WEB_URL: ${WEB_URL:-http://localhost:5173}
       LOCAL_EMBEDDED: "false"
       DATABASE_URL: postgresql://rdt_user:rdt_secret_2026@postgres:5432/rdt_db
-      STORAGE_DRIVER: s3
-      S3_ENDPOINT: http://minio:9000
-      S3_REGION: us-east-1
-      S3_BUCKET: rdt-evidencias
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin123
+      STORAGE_DRIVER: local
+      LOCAL_STORAGE_DIR: /app/data/storage
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-rdt_prod_change_me_access_secret_2026}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-rdt_prod_change_me_refresh_secret_2026}
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-4f8a9b2c1d3e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcd}
@@ -95,6 +62,8 @@ services:
       SMTP_PORT: 1025
     ports:
       - "3333:3333"
+    volumes:
+      - rdt_storage:/app/data/storage
 
   web:
     build:
@@ -123,4 +92,4 @@ services:
 volumes:
   rdt_pgdata:
   rdt_redisdata:
-  rdt_miniodata:
+  rdt_storage:
