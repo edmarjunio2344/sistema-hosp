@@ -8,8 +8,14 @@ export interface ExtensionSession {
   user: UserDto | null;
 }
 
-const DEFAULT_API = 'http://localhost:3333';
-const DEFAULT_WEB = 'http://localhost:5173';
+export const DEFAULT_SERVER_URL = 'http://192.168.0.238:5173';
+
+export function normalizeServerUrl(raw: string, fallback = DEFAULT_SERVER_URL): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return fallback;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `http://${trimmed}`;
+}
 
 const hasChromeStorage = typeof chrome !== 'undefined' && Boolean(chrome?.storage?.local);
 
@@ -23,16 +29,16 @@ export async function getSession(): Promise<ExtensionSession> {
       'user',
     ]);
     return {
-      apiBaseUrl: (data.apiBaseUrl || DEFAULT_API).replace(/\/$/, ''),
-      webBaseUrl: (data.webBaseUrl || DEFAULT_WEB).replace(/\/$/, ''),
+      apiBaseUrl: normalizeServerUrl(data.apiBaseUrl, DEFAULT_SERVER_URL),
+      webBaseUrl: normalizeServerUrl(data.webBaseUrl, DEFAULT_SERVER_URL),
       accessToken: data.accessToken || null,
       refreshToken: data.refreshToken || null,
       user: data.user || null,
     };
   }
   return {
-    apiBaseUrl: (localStorage.getItem('rdt_ext_api') || DEFAULT_API).replace(/\/$/, ''),
-    webBaseUrl: (localStorage.getItem('rdt_ext_web') || DEFAULT_WEB).replace(/\/$/, ''),
+    apiBaseUrl: normalizeServerUrl(localStorage.getItem('rdt_ext_api') || '', DEFAULT_SERVER_URL),
+    webBaseUrl: normalizeServerUrl(localStorage.getItem('rdt_ext_web') || '', DEFAULT_SERVER_URL),
     accessToken: localStorage.getItem('rdt_ext_access'),
     refreshToken: localStorage.getItem('rdt_ext_refresh'),
     user: JSON.parse(localStorage.getItem('rdt_ext_user') || 'null'),
@@ -40,27 +46,108 @@ export async function getSession(): Promise<ExtensionSession> {
 }
 
 export async function saveSession(partial: Partial<ExtensionSession>) {
+  const normalized: Partial<ExtensionSession> = { ...partial };
+  if (normalized.apiBaseUrl !== undefined) {
+    normalized.apiBaseUrl = normalizeServerUrl(normalized.apiBaseUrl, DEFAULT_SERVER_URL);
+  }
+  if (normalized.webBaseUrl !== undefined) {
+    normalized.webBaseUrl = normalizeServerUrl(normalized.webBaseUrl, DEFAULT_SERVER_URL);
+  }
+
   if (hasChromeStorage) {
-    await chrome.storage.local.set(partial);
+    await chrome.storage.local.set(normalized);
     return;
   }
-  if (partial.apiBaseUrl !== undefined) localStorage.setItem('rdt_ext_api', partial.apiBaseUrl);
-  if (partial.webBaseUrl !== undefined) localStorage.setItem('rdt_ext_web', partial.webBaseUrl);
-  if (partial.accessToken !== undefined) {
-    if (partial.accessToken) localStorage.setItem('rdt_ext_access', partial.accessToken);
+  if (normalized.apiBaseUrl !== undefined) localStorage.setItem('rdt_ext_api', normalized.apiBaseUrl);
+  if (normalized.webBaseUrl !== undefined) localStorage.setItem('rdt_ext_web', normalized.webBaseUrl);
+  if (normalized.accessToken !== undefined) {
+    if (normalized.accessToken) localStorage.setItem('rdt_ext_access', normalized.accessToken);
     else localStorage.removeItem('rdt_ext_access');
   }
-  if (partial.refreshToken !== undefined) {
-    if (partial.refreshToken) localStorage.setItem('rdt_ext_refresh', partial.refreshToken);
+  if (normalized.refreshToken !== undefined) {
+    if (normalized.refreshToken) localStorage.setItem('rdt_ext_refresh', normalized.refreshToken);
     else localStorage.removeItem('rdt_ext_refresh');
   }
-  if (partial.user !== undefined) {
-    localStorage.setItem('rdt_ext_user', JSON.stringify(partial.user));
+  if (normalized.user !== undefined) {
+    localStorage.setItem('rdt_ext_user', JSON.stringify(normalized.user));
   }
 }
 
 export async function clearSession() {
   await saveSession({ accessToken: null, refreshToken: null, user: null });
+}
+
+export class ExtAuthExpiredError extends Error {
+  constructor(message = 'Sessão expirada. Faça login novamente.') {
+    super(message);
+    this.name = 'ExtAuthExpiredError';
+  }
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    const session = await getSession();
+    if (!session.refreshToken) {
+      await clearSession();
+      throw new ExtAuthExpiredError();
+    }
+
+    const refreshRes = await fetch(`${session.apiBaseUrl}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Client-Surface': 'EXTENSION',
+      },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    });
+
+    if (refreshRes.ok) {
+      const data = await refreshRes.json();
+      await saveSession({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
+      return data.accessToken as string;
+    }
+
+    if (refreshRes.status === 401 || refreshRes.status === 403) {
+      await clearSession();
+      throw new ExtAuthExpiredError();
+    }
+
+    throw new Error(`Erro HTTP ${refreshRes.status} ao renovar sessão`);
+  })();
+
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
+}
+
+export async function logoutSession() {
+  const session = await getSession();
+  if (session.refreshToken) {
+    try {
+      await fetch(`${session.apiBaseUrl}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Client-Surface': 'EXTENSION',
+          ...(session.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+        },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+    } catch {
+      // ignora erro de rede ao sair
+    }
+  }
+  await clearSession();
 }
 
 export async function extApiFetch<T = any>(
@@ -75,32 +162,22 @@ export async function extApiFetch<T = any>(
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (session.accessToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${session.accessToken}`);
+
+  let token = session.accessToken;
+  if (!token && session.refreshToken && !path.startsWith('/auth/')) {
+    token = await refreshAccessTokenSingleFlight();
+  }
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let res = await fetch(url, { ...options, headers });
 
   if (res.status === 401 && session.refreshToken && !path.startsWith('/auth/')) {
-    const refreshRes = await fetch(`${session.apiBaseUrl}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Client-Surface': 'EXTENSION',
-      },
-      body: JSON.stringify({ refreshToken: session.refreshToken }),
-    });
-    if (refreshRes.ok) {
-      const data = await refreshRes.json();
-      await saveSession({
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
-        user: data.user,
-      });
-      headers.set('Authorization', `Bearer ${data.accessToken}`);
+    const newToken = await refreshAccessTokenSingleFlight();
+    if (newToken) {
+      headers.set('Authorization', `Bearer ${newToken}`);
       res = await fetch(url, { ...options, headers });
-    } else {
-      await clearSession();
     }
   }
 
@@ -112,10 +189,15 @@ export async function extApiFetch<T = any>(
     } catch {
       // ignora
     }
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/2fa')) {
+      throw new ExtAuthExpiredError(msg);
+    }
     throw new Error(msg);
   }
 
-  return (await res.json()) as T;
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 export async function captureVisibleTab(): Promise<string> {

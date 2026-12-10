@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Gestão de Comunicação",
   "short_name": "Gestão Com.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gestão de Comunicação — Registre informações importantes com print em 1 clique, pesquise o histórico entre setores e consulte procedimentos.",
   "icons": {
     "16": "icons/icon16.png",
@@ -33,7 +33,11 @@
     "alarms"
   ],
   "host_permissions": [
+    "http://192.168.0.238:5173/*",
+    "http://localhost:5173/*",
     "http://localhost:3333/*",
-    "http://127.0.0.1:3333/*"
+    "http://127.0.0.1:3333/*",
+    "http://*/*",
+    "https://*/*"
   ]
 }

@@ -16,12 +16,19 @@
  */
 
 const ALARM_NAME = 'rdt_poll_notifications';
-const DEFAULT_API_URL = 'http://localhost:3333';
+const DEFAULT_SERVER_URL = 'http://192.168.0.238:5173';
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(async () => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 2 });
   if (chrome.sidePanel?.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  }
+  const existing = await chrome.storage.local.get(['apiBaseUrl', 'webBaseUrl']);
+  const patch: Record<string, string> = {};
+  if (!existing.apiBaseUrl) patch.apiBaseUrl = DEFAULT_SERVER_URL;
+  if (!existing.webBaseUrl) patch.webBaseUrl = DEFAULT_SERVER_URL;
+  if (Object.keys(patch).length > 0) {
+    await chrome.storage.local.set(patch);
   }
 });
 
@@ -34,23 +41,64 @@ async function checkNotifications() {
   const stored = await chrome.storage.local.get([
     'apiBaseUrl',
     'accessToken',
+    'refreshToken',
     'seenNotificationIds',
   ]);
-  const token = stored.accessToken;
-  if (!token) return;
+  let token: string | undefined = stored.accessToken;
+  if (!token && !stored.refreshToken) {
+    chrome.action?.setBadgeText?.({ text: '' }).catch?.(() => {});
+    return;
+  }
 
-  const baseUrl = (stored.apiBaseUrl || DEFAULT_API_URL).replace(/\/$/, '');
+  const baseUrl = (stored.apiBaseUrl || DEFAULT_SERVER_URL).replace(/\/+$/, '');
   const seenIds: string[] = Array.isArray(stored.seenNotificationIds)
     ? stored.seenNotificationIds
     : [];
 
   try {
-    const res = await fetch(`${baseUrl}/api/v1/notifications`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'X-Client-Surface': 'EXTENSION',
-      },
-    });
+    let res = token
+      ? await fetch(`${baseUrl}/api/v1/notifications`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Client-Surface': 'EXTENSION',
+          },
+        })
+      : new Response(null, { status: 401 });
+
+    if (res.status === 401 && stored.refreshToken) {
+      const refreshRes = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Client-Surface': 'EXTENSION',
+        },
+        body: JSON.stringify({ refreshToken: stored.refreshToken }),
+      });
+      if (refreshRes.ok) {
+        const refreshed = await refreshRes.json();
+        token = refreshed.accessToken;
+        await chrome.storage.local.set({
+          accessToken: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken,
+          user: refreshed.user,
+        });
+        res = await fetch(`${baseUrl}/api/v1/notifications`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Client-Surface': 'EXTENSION',
+          },
+        });
+      } else if (refreshRes.status === 401 || refreshRes.status === 403) {
+        await chrome.storage.local.set({
+          accessToken: null,
+          refreshToken: null,
+          user: null,
+        });
+        chrome.action?.setBadgeText?.({ text: '' }).catch?.(() => {});
+        return;
+      }
+    }
+
     if (!res.ok) return;
     const list: Array<{
       id: string;
@@ -59,6 +107,12 @@ async function checkNotifications() {
       linkUrl: string | null;
       readAt: string | null;
     }> = await res.json();
+
+    const unreadCount = list.filter((n) => !n.readAt).length;
+    if (chrome.action?.setBadgeText) {
+      chrome.action.setBadgeBackgroundColor?.({ color: '#4f46e5' });
+      chrome.action.setBadgeText({ text: unreadCount > 0 ? String(Math.min(unreadCount, 99)) : '' });
+    }
 
     const unreadNew = list.filter((n) => !n.readAt && !seenIds.includes(n.id));
     if (unreadNew.length === 0) return;
@@ -91,7 +145,7 @@ chrome.notifications.onClicked.addListener(async (notificationId: string) => {
     'webBaseUrl',
     'lastNotificationLinkMap',
   ]);
-  const webBase = (stored.webBaseUrl || 'http://localhost:5173').replace(/\/$/, '');
+  const webBase = (stored.webBaseUrl || DEFAULT_SERVER_URL).replace(/\/+$/, '');
   const rel = stored.lastNotificationLinkMap?.[notificationId] || '/demands';
   chrome.tabs.create({ url: `${webBase}${rel}` });
   chrome.notifications.clear(notificationId);

@@ -1,24 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   Camera,
+  CheckCheck,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
   LogOut,
   PanelRightOpen,
+  Paperclip,
   PlusCircle,
+  RefreshCw,
   Search,
   Send,
   Settings,
   Trash2,
 } from 'lucide-react';
 import {
+  CHANNEL_LABELS,
   DEMAND_PRIORITIES,
+  DEMAND_STATUSES,
   DemandDetailDto,
   DemandPriority,
+  DemandStatus,
   DemandSummaryDto,
   DepartmentDto,
+  ORIGIN_CHANNELS,
+  OriginChannel,
   PRIORITY_LABELS,
   ROLE_LABELS,
   SearchDemandsResponseDto,
@@ -29,15 +38,27 @@ import {
 } from '@rdt/shared';
 import {
   captureVisibleTab,
-  clearSession,
   dataUrlToFile,
+  DEFAULT_SERVER_URL,
   extApiFetch,
+  ExtAuthExpiredError,
   getActiveTabInfo,
   getSession,
+  logoutSession,
+  normalizeServerUrl,
   saveSession,
 } from '../shared/extApi';
 
-type ExtTab = 'QUICK_NEW' | 'MY_DEMANDS' | 'SITE_TRAININGS' | 'SEARCH';
+type ExtTab = 'QUICK_NEW' | 'MY_DEMANDS' | 'NOTIFICATIONS' | 'SITE_TRAININGS' | 'SEARCH';
+
+interface NotificationItemDto {
+  id: string;
+  title: string;
+  body: string;
+  linkUrl: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
 
 interface ExtensionAppProps {
   mode: 'popup' | 'sidepanel';
@@ -45,8 +66,8 @@ interface ExtensionAppProps {
 
 export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const [user, setUser] = useState<UserDto | null>(null);
-  const [apiBaseUrl, setApiBaseUrl] = useState('http://localhost:3333');
-  const [webBaseUrl, setWebBaseUrl] = useState('http://localhost:5173');
+  const [apiBaseUrl, setApiBaseUrl] = useState(DEFAULT_SERVER_URL);
+  const [webBaseUrl, setWebBaseUrl] = useState(DEFAULT_SERVER_URL);
   const [showConfig, setShowConfig] = useState(false);
 
   // Login / 2FA
@@ -72,15 +93,20 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   // Dados auxiliares
   const [departments, setDepartments] = useState<DepartmentDto[]>([]);
   const [myDemands, setMyDemands] = useState<DemandSummaryDto[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | DemandStatus>('ALL');
   const [selectedDemand, setSelectedDemand] = useState<DemandDetailDto | null>(null);
   const [quickComment, setQuickComment] = useState('');
+  const [notifications, setNotifications] = useState<NotificationItemDto[]>([]);
 
   // Nova demanda rápida (< 30s) + Captura para passo de tutorial
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<DemandPriority>('MEDIA');
+  const [originChannel, setOriginChannel] = useState<OriginChannel>('CHAMADO');
+  const [dueDate, setDueDate] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [sendToTutorialMode, setSendToTutorialMode] = useState(false);
   const [draftTrainings, setDraftTrainings] = useState<TrainingSummaryDto[]>([]);
   const [targetTrainingId, setTargetTrainingId] = useState('');
@@ -103,13 +129,22 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
     const tabInfo = await getActiveTabInfo();
     setActiveTabInfo(tabInfo);
 
-    if (sess.accessToken) {
+    if (sess.user && (sess.accessToken || sess.refreshToken)) {
+      // Restaura sessão imediatamente ao reabrir o navegador/extensão
+      setUser(sess.user);
+    }
+
+    if (sess.accessToken || sess.refreshToken) {
       try {
         const me = await extApiFetch<{ user: UserDto }>('/auth/me');
         setUser(me.user);
         await saveSession({ user: me.user });
-      } catch {
-        setUser(null);
+      } catch (err: any) {
+        if (err instanceof ExtAuthExpiredError) {
+          setUser(null);
+          setError('Sua sessão expirou. Faça login novamente.');
+        }
+        // Se for erro temporário de rede/servidor offline, mantém usuário salvo localmente
       }
     }
   }, []);
@@ -118,15 +153,26 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
     bootstrap();
   }, [bootstrap]);
 
+  const handleSaveServerConfig = async (customUrl?: string) => {
+    const target = normalizeServerUrl(customUrl ?? webBaseUrl, DEFAULT_SERVER_URL);
+    const apiTarget = customUrl ? target : normalizeServerUrl(apiBaseUrl || target, target);
+    setWebBaseUrl(target);
+    setApiBaseUrl(apiTarget);
+    await saveSession({ apiBaseUrl: apiTarget, webBaseUrl: target });
+    setSuccess(`Apontamento salvo: ${target}`);
+    setError(null);
+  };
+
   const loadWorkspaceData = useCallback(async () => {
     if (!user) return;
     try {
-      const [depts, demands, siteCtx] = await Promise.all([
+      const [depts, demands, siteCtx, notifs] = await Promise.all([
         extApiFetch<DepartmentDto[]>('/catalog/departments'),
         extApiFetch<DemandSummaryDto[]>('/demands'),
         extApiFetch<{ system: { name: string } | null; trainings: TrainingSummaryDto[] }>(
           `/trainings/by-domain?hostname=${encodeURIComponent(activeTabInfo.hostname || 'localhost')}`,
         ),
+        extApiFetch<NotificationItemDto[]>('/notifications').catch(() => [] as NotificationItemDto[]),
       ]);
       const accessibleIds = new Set(
         user.allowedDepartmentIds?.length
@@ -153,6 +199,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
       );
       setSiteSystemName(siteCtx.system?.name || null);
       setSiteTrainings(siteCtx.trainings || []);
+      setNotifications(Array.isArray(notifs) ? notifs : []);
 
       if (user.role === 'ADMIN' || user.role === 'GESTOR') {
         const allTr = await extApiFetch<TrainingSummaryDto[]>('/trainings');
@@ -163,6 +210,9 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
         if (drafts[0]) setTargetTrainingId(drafts[0].id);
       }
     } catch (err: any) {
+      if (err instanceof ExtAuthExpiredError) {
+        setUser(null);
+      }
       setError(err.message);
     }
   }, [user, activeTabInfo.hostname]);
@@ -174,9 +224,15 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
     setBusy(true);
     try {
-      await saveSession({ apiBaseUrl, webBaseUrl });
+      const normalizedWeb = normalizeServerUrl(webBaseUrl, DEFAULT_SERVER_URL);
+      const normalizedApi = normalizeServerUrl(apiBaseUrl || normalizedWeb, normalizedWeb);
+      setWebBaseUrl(normalizedWeb);
+      setApiBaseUrl(normalizedApi);
+      await saveSession({ apiBaseUrl: normalizedApi, webBaseUrl: normalizedWeb });
+
       const res = await extApiFetch<any>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
@@ -281,10 +337,11 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
           body: JSON.stringify({
             title: title.trim(),
             descriptionHtml: `<p>${(description.trim() || title.trim()).replace(/\n/g, '<br/>')}</p>`,
-            originChannel: 'CHAMADO',
+            originChannel,
             originEvidence,
             priority,
             departmentId,
+            ...(dueDate ? { dueDate: new Date(`${dueDate}T18:00:00`).toISOString() } : {}),
           }),
         });
 
@@ -301,12 +358,27 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
           });
         }
 
-        setSuccess(`Informação ${created.code} salva com sucesso${screenshotDataUrl ? ' com print anexado!' : '!'}`);
+        for (const f of extraFiles) {
+          const fd = new FormData();
+          fd.append('file', f);
+          fd.append('demandId', created.id);
+          await extApiFetch('/attachments/upload', {
+            method: 'POST',
+            body: fd,
+          });
+        }
+
+        const totalFiles = (screenshotDataUrl ? 1 : 0) + extraFiles.length;
+        setSuccess(
+          `Informação ${created.code} salva com sucesso${totalFiles > 0 ? ` (${totalFiles} anexo${totalFiles > 1 ? 's' : ''})!` : '!'}`,
+        );
       }
 
       setTitle('');
       setDescription('');
+      setDueDate('');
       setScreenshotDataUrl(null);
+      setExtraFiles([]);
       await loadWorkspaceData();
     } catch (err: any) {
       setError(err.message);
@@ -318,6 +390,64 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const openDemandDetail = async (id: string) => {
     const det = await extApiFetch<DemandDetailDto>(`/demands/${id}`);
     setSelectedDemand(det);
+  };
+
+  const handleChangeDemandStatus = async (status: DemandStatus) => {
+    if (!selectedDemand) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await extApiFetch(`/demands/${selectedDemand.id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      setSuccess(`Status alterado para ${STATUS_LABELS[status]}.`);
+      await Promise.all([openDemandDetail(selectedDemand.id), loadWorkspaceData()]);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAttachFileToDemand = async (file: File) => {
+    if (!selectedDemand) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('demandId', selectedDemand.id);
+      await extApiFetch('/attachments/upload', { method: 'POST', body: fd });
+      setSuccess(`Arquivo "${file.name}" anexado!`);
+      await openDemandDetail(selectedDemand.id);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMarkNotificationRead = async (id: string) => {
+    try {
+      await extApiFetch(`/notifications/${id}/read`, { method: 'PATCH' });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)),
+      );
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    try {
+      await extApiFetch('/notifications/read-all', { method: 'POST' });
+      const now = new Date().toISOString();
+      setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || now })));
+      setSuccess('Todas as notificações foram marcadas como lidas.');
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
 
   const handleSendQuickComment = async (withScreenshot: boolean) => {
@@ -412,18 +542,33 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
 
         {showConfig && (
           <div className="p-3 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <label className="block font-medium">URL da API Corporativa</label>
-            <input
-              value={apiBaseUrl}
-              onChange={(e) => setApiBaseUrl(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"
-            />
-            <label className="block font-medium">URL do Painel Web</label>
+            <label className="block font-medium">Apontamento do Servidor (Web + API)</label>
             <input
               value={webBaseUrl}
-              onChange={(e) => setWebBaseUrl(e.target.value)}
+              onChange={(e) => {
+                setWebBaseUrl(e.target.value);
+                setApiBaseUrl(e.target.value);
+              }}
+              placeholder={DEFAULT_SERVER_URL}
               className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"
             />
+            <div className="flex gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => handleSaveServerConfig()}
+                className="flex-1 py-1.5 rounded bg-indigo-600 text-white font-semibold text-[11px]"
+              >
+                Salvar Apontamento
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveServerConfig(DEFAULT_SERVER_URL)}
+                className="px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-[10px] font-medium"
+                title={`Restaurar ${DEFAULT_SERVER_URL}`}
+              >
+                Padrão
+              </button>
+            </div>
           </div>
         )}
 
@@ -519,6 +664,14 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
               <PanelRightOpen className="w-4 h-4" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowConfig((v) => !v)}
+            title="Configurar Apontamento do Servidor"
+            className="p-1.5 rounded hover:bg-indigo-500"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
           <a
             href={`${webBaseUrl}/demands`}
             target="_blank"
@@ -531,7 +684,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
           <button
             type="button"
             onClick={async () => {
-              await clearSession();
+              await logoutSession();
               setUser(null);
             }}
             title="Sair"
@@ -542,34 +695,76 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
         </div>
       </header>
 
-      {/* Navegação em 4 abas */}
-      <nav className="grid grid-cols-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-[11px] font-semibold">
+      {showConfig && (
+        <div className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[11px]">Apontamento do Servidor</span>
+            <button
+              type="button"
+              onClick={() => setShowConfig(false)}
+              className="text-[10px] text-slate-500 hover:underline"
+            >
+              Fechar
+            </button>
+          </div>
+          <div className="flex gap-1.5">
+            <input
+              value={webBaseUrl}
+              onChange={(e) => {
+                setWebBaseUrl(e.target.value);
+                setApiBaseUrl(e.target.value);
+              }}
+              placeholder={DEFAULT_SERVER_URL}
+              className="flex-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={() => handleSaveServerConfig()}
+              className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold text-[11px]"
+            >
+              Salvar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Navegação em 5 abas */}
+      <nav className="grid grid-cols-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-[10px] font-semibold">
         {(
           [
             ['QUICK_NEW', 'Nova', PlusCircle],
             ['MY_DEMANDS', 'Minhas', ClipboardList],
-            ['SITE_TRAININGS', 'Ajuda Site', BookOpen],
+            ['NOTIFICATIONS', 'Avisos', Bell],
+            ['SITE_TRAININGS', 'Ajuda', BookOpen],
             ['SEARCH', 'Buscar', Search],
           ] as const
-        ).map(([k, label, Icon]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => {
-              setTab(k);
-              setError(null);
-              setSuccess(null);
-            }}
-            className={`py-2.5 flex flex-col items-center gap-0.5 border-b-2 ${
-              tab === k
-                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                : 'border-transparent text-slate-500'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
+        ).map(([k, label, Icon]) => {
+          const unreadCount = k === 'NOTIFICATIONS' ? notifications.filter((n) => !n.readAt).length : 0;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setTab(k);
+                setError(null);
+                setSuccess(null);
+              }}
+              className={`relative py-2 flex flex-col items-center gap-0.5 border-b-2 ${
+                tab === k
+                  ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                  : 'border-transparent text-slate-500'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-600 text-white text-[9px] leading-[14px] text-center">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
 
       <div key={tab} className="animate-ext-in p-3.5 flex-1 space-y-3 text-xs overflow-y-auto">
@@ -679,36 +874,106 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                 </div>
 
                 {!sendToTutorialMode && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="min-w-0">
-                      <label className="block font-medium mb-1">Relevância</label>
-                      <select
-                        value={priority}
-                        onChange={(e) => setPriority(e.target.value as DemandPriority)}
-                        className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        {DEMAND_PRIORITIES.map((p) => (
-                          <option key={p} value={p}>
-                            {PRIORITY_LABELS[p]}
-                          </option>
-                        ))}
-                      </select>
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label className="block font-medium mb-1">Relevância</label>
+                        <select
+                          value={priority}
+                          onChange={(e) => setPriority(e.target.value as DemandPriority)}
+                          className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        >
+                          {DEMAND_PRIORITIES.map((p) => (
+                            <option key={p} value={p}>
+                              {PRIORITY_LABELS[p]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block font-medium mb-1">Setor</label>
+                        <select
+                          value={departmentId}
+                          onChange={(e) => setDepartmentId(e.target.value)}
+                          className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        >
+                          {departments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <label className="block font-medium mb-1">Setor</label>
-                      <select
-                        value={departmentId}
-                        onChange={(e) => setDepartmentId(e.target.value)}
-                        className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                      >
-                        {departments.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="min-w-0">
+                        <label className="block font-medium mb-1">Canal de Origem</label>
+                        <select
+                          value={originChannel}
+                          onChange={(e) => setOriginChannel(e.target.value as OriginChannel)}
+                          className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        >
+                          {ORIGIN_CHANNELS.map((c) => (
+                            <option key={c} value={c}>
+                              {CHANNEL_LABELS[c]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="block font-medium mb-1">Prazo (opcional)</label>
+                        <input
+                          type="date"
+                          value={dueDate}
+                          onChange={(e) => setDueDate(e.target.value)}
+                          className="w-full min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
                     </div>
-                  </div>
+
+                    <div>
+                      <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer hover:border-indigo-400">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+                          <Paperclip className="w-3.5 h-3.5 text-indigo-600" />
+                          {extraFiles.length > 0
+                            ? `${extraFiles.length} arquivo(s) selecionado(s)`
+                            : 'Anexar arquivo(s) (PDF, imagem, doc)'}
+                        </span>
+                        <input
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files || []);
+                            if (files.length > 0) setExtraFiles((prev) => [...prev, ...files]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {extraFiles.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {extraFiles.map((f, idx) => (
+                            <span
+                              key={`${f.name}-${idx}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px]"
+                            >
+                              <span className="truncate max-w-[140px]">{f.name}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExtraFiles((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="text-rose-600 font-bold"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
 
                 <button
@@ -739,15 +1004,51 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                 >
                   ← Voltar para Minhas Informações
                 </button>
-                <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
-                  <div className="flex justify-between font-mono text-[11px] text-indigo-600 font-bold">
+                <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex justify-between items-center font-mono text-[11px] text-indigo-600 font-bold">
                     <span>{selectedDemand.code}</span>
-                    <span>{STATUS_LABELS[selectedDemand.status]}</span>
+                    {user.role !== 'AUDITOR' ? (
+                      <select
+                        value={selectedDemand.status}
+                        disabled={busy}
+                        onChange={(e) => handleChangeDemandStatus(e.target.value as DemandStatus)}
+                        className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-sans text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                      >
+                        {DEMAND_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {STATUS_LABELS[s]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>{STATUS_LABELS[selectedDemand.status]}</span>
+                    )}
                   </div>
                   <div className="font-bold">{selectedDemand.title}</div>
                   <div className="text-[11px] text-slate-500">
                     {selectedDemand.descriptionPlain}
                   </div>
+                  {selectedDemand.attachments && selectedDemand.attachments.length > 0 && (
+                    <div className="pt-1 space-y-1">
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        Anexos ({selectedDemand.attachments.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {selectedDemand.attachments.map((att) => (
+                          <a
+                            key={att.id}
+                            href={`${apiBaseUrl}/api/v1/attachments/${att.id}/download`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-indigo-600 hover:underline"
+                          >
+                            <Paperclip className="w-2.5 h-2.5" />
+                            <span className="truncate max-w-[140px]">{att.originalName}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <a
                     href={`${webBaseUrl}/demands/${selectedDemand.id}`}
                     target="_blank"
@@ -799,31 +1100,142 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                         <Camera className="w-3.5 h-3.5" />
                         + Print
                       </button>
+                      <label
+                        className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-indigo-400"
+                        title="Anexar arquivo do computador"
+                      >
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleAttachFileToDemand(file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
                     </div>
                   </div>
                 )}
               </div>
-            ) : myDemands.length === 0 ? (
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | DemandStatus)}
+                    className="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                  >
+                    <option value="ALL">Todos os status ({myDemands.length})</option>
+                    {DEMAND_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => loadWorkspaceData()}
+                    title="Atualizar lista"
+                    className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {myDemands.filter((d) => statusFilter === 'ALL' || d.status === statusFilter)
+                  .length === 0 ? (
+                  <div className="text-center py-6 text-slate-500">
+                    Nenhuma informação encontrada neste filtro.
+                  </div>
+                ) : (
+                  myDemands
+                    .filter((d) => statusFilter === 'ALL' || d.status === statusFilter)
+                    .slice(0, 20)
+                    .map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => openDemandDetail(d.id)}
+                        className="w-full text-left p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 space-y-1"
+                      >
+                        <div className="flex justify-between text-[11px]">
+                          <span className="font-mono font-bold text-indigo-600">{d.code}</span>
+                          <span className="text-slate-500">{STATUS_LABELS[d.status]}</span>
+                        </div>
+                        <div className="font-semibold line-clamp-2">{d.title}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {PRIORITY_LABELS[d.priority]} • {d.departmentName}
+                        </div>
+                      </button>
+                    ))
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* ABA 3: AVISOS / NOTIFICAÇÕES DO SISTEMA */}
+        {tab === 'NOTIFICATIONS' && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-[11px] uppercase text-slate-500">
+                Notificações ({notifications.filter((n) => !n.readAt).length} não lidas)
+              </span>
+              {notifications.some((n) => !n.readAt) && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllNotificationsRead}
+                  className="inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline font-medium"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  Marcar todas lidas
+                </button>
+              )}
+            </div>
+
+            {notifications.length === 0 ? (
               <div className="text-center py-6 text-slate-500">
-                Nenhuma informação registrada ainda.
+                Nenhuma notificação no momento.
               </div>
             ) : (
-              myDemands.slice(0, 15).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => openDemandDetail(d.id)}
-                  className="w-full text-left p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 space-y-1"
+              notifications.slice(0, 25).map((n) => (
+                <div
+                  key={n.id}
+                  className={`p-2.5 rounded-lg border space-y-1 ${
+                    n.readAt
+                      ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-75'
+                      : 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-800'
+                  }`}
                 >
-                  <div className="flex justify-between text-[11px]">
-                    <span className="font-mono font-bold text-indigo-600">{d.code}</span>
-                    <span className="text-slate-500">{STATUS_LABELS[d.status]}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-semibold text-[11px]">{n.title}</div>
+                    {!n.readAt && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkNotificationRead(n.id)}
+                        className="text-[10px] text-indigo-600 hover:underline shrink-0"
+                      >
+                        Lida
+                      </button>
+                    )}
                   </div>
-                  <div className="font-semibold line-clamp-2">{d.title}</div>
-                  <div className="text-[10px] text-slate-500">
-                    {PRIORITY_LABELS[d.priority]} • {d.departmentName}
-                  </div>
-                </button>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300">{n.body}</div>
+                  {n.linkUrl && (
+                    <a
+                      href={`${webBaseUrl}${n.linkUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        if (!n.readAt) handleMarkNotificationRead(n.id);
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] text-indigo-600 hover:underline"
+                    >
+                      Abrir no Painel <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </div>
               ))
             )}
           </div>
@@ -968,18 +1380,20 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                   Informações ({searchDemandsRes.length})
                 </div>
                 {searchDemandsRes.map((d) => (
-                  <a
+                  <button
                     key={d.id}
-                    href={`${webBaseUrl}/demands/${d.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400"
+                    type="button"
+                    onClick={async () => {
+                      await openDemandDetail(d.id);
+                      setTab('MY_DEMANDS');
+                    }}
+                    className="w-full text-left block p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400"
                   >
                     <div className="font-mono text-[10px] font-bold text-indigo-600">
                       {d.code} • {STATUS_LABELS[d.status]}
                     </div>
                     <div className="font-semibold line-clamp-1">{d.title}</div>
-                  </a>
+                  </button>
                 ))}
               </div>
             )}
