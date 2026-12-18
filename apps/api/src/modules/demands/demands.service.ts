@@ -75,6 +75,13 @@ export class DemandsService {
   private canEmployeeAccessRow(user: AuthenticatedUser, row: any): boolean {
     if (user.role === 'ADMIN' || user.role === 'AUDITOR') return true;
     if (row.deleted_at) return false;
+    if (
+      row.assignee_id === user.id ||
+      row.created_by_id === user.id ||
+      row.requester_id === user.id
+    ) {
+      return true;
+    }
     return getAllowedDepartmentIds(user).includes(row.department_id);
   }
 
@@ -103,11 +110,17 @@ export class DemandsService {
 
     if (user.role === 'FUNCIONARIO' || user.role === 'GESTOR') {
       const allowed = getAllowedDepartmentIds(user);
+      params.push(user.id);
+      const userIdx = params.length;
       if (allowed.length > 0) {
         params.push(allowed);
-        conditions.push(`d.department_id = ANY($${params.length}::uuid[])`);
+        conditions.push(
+          `(d.department_id = ANY($${params.length}::uuid[]) OR d.assignee_id = $${userIdx} OR d.created_by_id = $${userIdx} OR d.requester_id = $${userIdx})`,
+        );
       } else {
-        conditions.push('1 = 0');
+        conditions.push(
+          `(d.assignee_id = $${userIdx} OR d.created_by_id = $${userIdx} OR d.requester_id = $${userIdx})`,
+        );
       }
     }
 
@@ -310,14 +323,20 @@ export class DemandsService {
     };
   }
 
-  async create(dto: CreateDemandDto, user: AuthenticatedUser): Promise<DemandDetailDto> {
-    if (
-      (user.role === 'FUNCIONARIO' || user.role === 'GESTOR') &&
-      !getAllowedDepartmentIds(user).includes(dto.departmentId)
-    ) {
-      throw new ForbiddenException(
-        'Você só pode registrar informações nos setores liberados para o seu usuário.',
-      );
+  async create(
+    dto: CreateDemandDto,
+    user: AuthenticatedUser,
+  ): Promise<DemandDetailDto & { createdIds: string[] }> {
+    const targetDepartmentIds = Array.from(
+      new Set(
+        [
+          ...(dto.departmentIds || []),
+          ...(dto.departmentId ? [dto.departmentId] : []),
+        ].filter(Boolean),
+      ),
+    );
+    if (targetDepartmentIds.length === 0) {
+      throw new BadRequestException('Selecione pelo menos um setor.');
     }
 
     const sanitized = sanitizeRichText(dto.descriptionHtml);
@@ -328,66 +347,73 @@ export class DemandsService {
     const tags = this.normalizeTags(dto.tags);
     const requesterId = dto.requesterId || user.id;
 
-    const createdId = await this.db.transaction(async (tx) => {
-      const code = await this.nextSequentialCode(tx);
+    const createdIds = await this.db.transaction(async (tx) => {
+      const ids: string[] = [];
+      for (const deptId of targetDepartmentIds) {
+        const code = await this.nextSequentialCode(tx);
 
-      const ins = await tx.query<any>(
-        `INSERT INTO demands (
-          code, title, description_html, description_plain,
-          origin_evidence, origin_channel, priority, status,
-          requester_id, assignee_id, created_by_id, department_id,
-          system_id, category_id, tags, due_date
-        ) VALUES (
-          $1, $2, $3, $4,
-          $5, $6, $7, 'ABERTA',
-          $8, $9, $10, $11,
-          $12, $13, $14::jsonb, $15::timestamptz
-        ) RETURNING *`,
-        [
-          code,
-          dto.title.trim(),
-          sanitized.html,
-          sanitized.plain,
-          dto.originEvidence.trim(),
-          dto.originChannel,
-          dto.priority,
-          requesterId,
-          dto.assigneeId || null,
-          user.id,
-          dto.departmentId,
-          dto.systemId || null,
-          dto.categoryId || null,
-          JSON.stringify(tags),
-          dto.dueDate || null,
-        ],
-      );
+        const ins = await tx.query<any>(
+          `INSERT INTO demands (
+            code, title, description_html, description_plain,
+            origin_evidence, origin_channel, priority, status,
+            requester_id, assignee_id, created_by_id, department_id,
+            system_id, category_id, tags, due_date
+          ) VALUES (
+            $1, $2, $3, $4,
+            $5, $6, $7, 'ABERTA',
+            $8, $9, $10, $11,
+            $12, $13, $14::jsonb, $15::timestamptz
+          ) RETURNING *`,
+          [
+            code,
+            dto.title.trim(),
+            sanitized.html,
+            sanitized.plain,
+            dto.originEvidence.trim(),
+            dto.originChannel,
+            dto.priority,
+            requesterId,
+            dto.assigneeId || null,
+            user.id,
+            deptId,
+            dto.systemId || null,
+            dto.categoryId || null,
+            JSON.stringify(tags),
+            dto.dueDate || null,
+          ],
+        );
 
-      const row = ins.rows[0];
-      await this.auditService.record(
-        {
-          entityType: 'DEMAND',
-          entityId: row.id,
-          action: 'CREATE',
-          newValues: this.snapshotDemandForAudit(row),
-        },
-        tx,
-      );
+        const row = ins.rows[0];
+        await this.auditService.record(
+          {
+            entityType: 'DEMAND',
+            entityId: row.id,
+            action: 'CREATE',
+            newValues: this.snapshotDemandForAudit(row),
+          },
+          tx,
+        );
 
-      return row.id as string;
+        ids.push(row.id as string);
+      }
+      return ids;
     });
 
-    const detail = await this.getById(createdId, user);
+    const detail = await this.getById(createdIds[0], user);
     if (detail.assigneeId && detail.assigneeId !== user.id) {
       await this.notificationsService.notifyUser({
         userId: detail.assigneeId,
         type: 'ASSIGNED',
-        title: `Nova demanda atribuída: ${detail.code}`,
-        body: `${user.name} atribuiu "${detail.title}" a você.`,
+        title:
+          createdIds.length > 1
+            ? `Nova informação atribuída (${createdIds.length} setores): ${detail.code}`
+            : `Nova informação atribuída: ${detail.code}`,
+        body: `${user.name} registrou "${detail.title}" para você.`,
         linkUrl: `/demands/${detail.id}`,
         sendEmail: true,
       });
     }
-    return detail;
+    return { ...detail, createdIds };
   }
 
   async update(

@@ -50,6 +50,7 @@ export const DemandsPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('LIST');
   const [demands, setDemands] = useState<DemandSummaryDto[]>([]);
   const [departments, setDepartments] = useState<DepartmentDto[]>([]);
+  const [allDepartments, setAllDepartments] = useState<DepartmentDto[]>([]);
   const [systems, setSystems] = useState<SystemDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
@@ -72,7 +73,7 @@ export const DemandsPage: React.FC = () => {
   const [formChannel, setFormChannel] = useState<OriginChannel>('REUNIAO');
   const [formEvidence, setFormEvidence] = useState('');
   const [formPriority, setFormPriority] = useState<DemandPriority>('MEDIA');
-  const [formDeptId, setFormDeptId] = useState('');
+  const [formDeptIds, setFormDeptIds] = useState<string[]>([]);
   const [formSystemId, setFormSystemId] = useState('');
   const [formCategoryId, setFormCategoryId] = useState('');
   const [formRequesterId, setFormRequesterId] = useState('');
@@ -139,11 +140,13 @@ export const DemandsPage: React.FC = () => {
             : deps;
 
         setDepartments(visibleDeps);
+        setAllDepartments(deps);
         setSystems(syss);
         setCategories(cats);
         setDirectory(dir);
-        if (visibleDeps.length > 0) {
-          setFormDeptId(user?.departmentId || visibleDeps[0].id);
+        if (deps.length > 0) {
+          const defaultId = user?.departmentId || visibleDeps[0]?.id || deps[0].id;
+          setFormDeptIds(defaultId ? [defaultId] : []);
         }
         if (user) {
           setFormRequesterId(user.id);
@@ -158,6 +161,10 @@ export const DemandsPage: React.FC = () => {
 
   const handleCreateDemand = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formDeptIds.length === 0) {
+      setError('Selecione pelo menos um setor.');
+      return;
+    }
     setCreating(true);
     setError(null);
     try {
@@ -166,7 +173,7 @@ export const DemandsPage: React.FC = () => {
         .map((t) => t.trim())
         .filter(Boolean);
 
-      const created = await apiFetch<{ id: string }>('/demands', {
+      const created = await apiFetch<{ id: string; createdIds?: string[] }>('/demands', {
         method: 'POST',
         body: JSON.stringify({
           title: formTitle,
@@ -174,7 +181,8 @@ export const DemandsPage: React.FC = () => {
           originChannel: formChannel,
           originEvidence: formEvidence,
           priority: formPriority,
-          departmentId: formDeptId,
+          departmentId: formDeptIds[0],
+          departmentIds: formDeptIds,
           systemId: formSystemId || null,
           categoryId: formCategoryId || null,
           requesterId: formRequesterId || undefined,
@@ -184,12 +192,20 @@ export const DemandsPage: React.FC = () => {
         }),
       });
 
-      if (formFiles.length > 0 && created?.id) {
-        for (const file of formFiles) {
-          const fd = new FormData();
-          fd.append('file', file);
-          fd.append('demandId', created.id);
-          await apiFetch('/attachments/upload', { method: 'POST', body: fd });
+      const targetIds = created?.createdIds?.length
+        ? created.createdIds
+        : created?.id
+          ? [created.id]
+          : [];
+
+      if (formFiles.length > 0 && targetIds.length > 0) {
+        for (const demandId of targetIds) {
+          for (const file of formFiles) {
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('demandId', demandId);
+            await apiFetch('/attachments/upload', { method: 'POST', body: fd });
+          }
         }
       }
 
@@ -821,23 +837,58 @@ export const DemandsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="min-w-0">
-                  <label className="block text-xs font-medium mb-1">Setor *</label>
-                  <select
-                    required
-                    value={formDeptId}
-                    onChange={(e) => setFormDeptId(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-xs input-clean"
-                  >
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium">
+                    Setores de destino * ({formDeptIds.length} selecionado{formDeptIds.length === 1 ? '' : 's'})
+                  </label>
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setFormDeptIds(allDepartments.map((d) => d.id))}
+                      className="text-indigo-600 hover:underline font-medium"
+                    >
+                      Selecionar todos
+                    </button>
+                    {formDeptIds.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormDeptIds(user?.departmentId ? [user.departmentId] : [])
+                        }
+                        className="text-slate-500 hover:underline"
+                      >
+                        Limpar
+                      </button>
+                    )}
+                  </div>
                 </div>
+                <div className="flex flex-wrap gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 max-h-32 overflow-y-auto">
+                  {allDepartments.map((d) => {
+                    const checked = formDeptIds.includes(d.id);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() =>
+                          setFormDeptIds((prev) =>
+                            checked ? prev.filter((id) => id !== d.id) : [...prev, d.id],
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                          checked
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-indigo-400'
+                        }`}
+                      >
+                        {d.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium mb-1">
                     Sistema Relacionado
@@ -896,14 +947,14 @@ export const DemandsPage: React.FC = () => {
 
                 <div className="min-w-0">
                   <label className="block text-xs font-medium mb-1">
-                    Pessoa de referência (Opcional)
+                    Direcionar para Usuário (Opcional)
                   </label>
                   <select
                     value={formAssigneeId}
                     onChange={(e) => setFormAssigneeId(e.target.value)}
                     className="w-full min-w-0 px-3 py-2 text-xs input-clean"
                   >
-                    <option value="">Não aplicável</option>
+                    <option value="">Sem usuário específico (setor)</option>
                     {directory.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.name}

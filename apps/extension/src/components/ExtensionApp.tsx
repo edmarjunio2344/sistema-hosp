@@ -92,6 +92,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
 
   // Dados auxiliares
   const [departments, setDepartments] = useState<DepartmentDto[]>([]);
+  const [directory, setDirectory] = useState<Array<{ id: string; name: string; role: string }>>([]);
   const [myDemands, setMyDemands] = useState<DemandSummaryDto[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | DemandStatus>('ALL');
   const [selectedDemand, setSelectedDemand] = useState<DemandDetailDto | null>(null);
@@ -104,7 +105,8 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const [priority, setPriority] = useState<DemandPriority>('MEDIA');
   const [originChannel, setOriginChannel] = useState<OriginChannel>('CHAMADO');
   const [dueDate, setDueDate] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
+  const [assigneeId, setAssigneeId] = useState('');
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [sendToTutorialMode, setSendToTutorialMode] = useState(false);
@@ -166,28 +168,23 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const loadWorkspaceData = useCallback(async () => {
     if (!user) return;
     try {
-      const [depts, demands, siteCtx, notifs] = await Promise.all([
+      const [depts, demands, siteCtx, notifs, dir] = await Promise.all([
         extApiFetch<DepartmentDto[]>('/catalog/departments'),
         extApiFetch<DemandSummaryDto[]>('/demands'),
         extApiFetch<{ system: { name: string } | null; trainings: TrainingSummaryDto[] }>(
           `/trainings/by-domain?hostname=${encodeURIComponent(activeTabInfo.hostname || 'localhost')}`,
         ),
         extApiFetch<NotificationItemDto[]>('/notifications').catch(() => [] as NotificationItemDto[]),
+        extApiFetch<Array<{ id: string; name: string; role: string }>>('/users/directory').catch(
+          () => [],
+        ),
       ]);
-      const accessibleIds = new Set(
-        user.allowedDepartmentIds?.length
-          ? user.allowedDepartmentIds
-          : user.departmentId
-            ? [user.departmentId]
-            : [],
-      );
-      const visibleDepts =
-        user.role === 'FUNCIONARIO' || user.role === 'GESTOR'
-          ? depts.filter((d) => accessibleIds.has(d.id))
-          : depts;
 
-      setDepartments(visibleDepts);
-      setDepartmentId((prev) => prev || user.departmentId || visibleDepts[0]?.id || '');
+      setDepartments(depts);
+      setDirectory(Array.isArray(dir) ? dir : []);
+      setDepartmentIds((prev) =>
+        prev.length > 0 ? prev : user.departmentId ? [user.departmentId] : depts[0]?.id ? [depts[0].id] : [],
+      );
       setMyDemands(
         demands.filter(
           (d) =>
@@ -328,55 +325,71 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
         );
         setSuccess(`Passo com print adicionado ao tutorial ${targetTr.code}!`);
       } else {
+        if (departmentIds.length === 0) {
+          throw new Error('Selecione pelo menos um setor.');
+        }
+
         const originEvidence = activeTabInfo.url
           ? `Registrado via Extensão Chrome na tela "${activeTabInfo.title || activeTabInfo.hostname}" (${activeTabInfo.url}).`
           : 'Registrado via Extensão Chrome pelo colaborador.';
 
-        const created = await extApiFetch<{ id: string; code: string }>('/demands', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: title.trim(),
-            descriptionHtml: `<p>${(description.trim() || title.trim()).replace(/\n/g, '<br/>')}</p>`,
-            originChannel,
-            originEvidence,
-            priority,
-            departmentId,
-            ...(dueDate ? { dueDate: new Date(`${dueDate}T18:00:00`).toISOString() } : {}),
-          }),
-        });
-
-        if (screenshotDataUrl) {
-          const fd = new FormData();
-          fd.append(
-            'file',
-            dataUrlToFile(screenshotDataUrl, `print-${created.code}.png`),
-          );
-          fd.append('demandId', created.id);
-          await extApiFetch('/attachments/upload', {
+        const created = await extApiFetch<{ id: string; code: string; createdIds?: string[] }>(
+          '/demands',
+          {
             method: 'POST',
-            body: fd,
-          });
-        }
+            body: JSON.stringify({
+              title: title.trim(),
+              descriptionHtml: `<p>${(description.trim() || title.trim()).replace(/\n/g, '<br/>')}</p>`,
+              originChannel,
+              originEvidence,
+              priority,
+              departmentId: departmentIds[0],
+              departmentIds,
+              assigneeId: assigneeId || null,
+              ...(dueDate ? { dueDate: new Date(`${dueDate}T18:00:00`).toISOString() } : {}),
+            }),
+          },
+        );
 
-        for (const f of extraFiles) {
-          const fd = new FormData();
-          fd.append('file', f);
-          fd.append('demandId', created.id);
-          await extApiFetch('/attachments/upload', {
-            method: 'POST',
-            body: fd,
-          });
+        const targetIds = created.createdIds?.length ? created.createdIds : [created.id];
+
+        for (const demandId of targetIds) {
+          if (screenshotDataUrl) {
+            const fd = new FormData();
+            fd.append(
+              'file',
+              dataUrlToFile(screenshotDataUrl, `print-${created.code}.png`),
+            );
+            fd.append('demandId', demandId);
+            await extApiFetch('/attachments/upload', {
+              method: 'POST',
+              body: fd,
+            });
+          }
+
+          for (const f of extraFiles) {
+            const fd = new FormData();
+            fd.append('file', f);
+            fd.append('demandId', demandId);
+            await extApiFetch('/attachments/upload', {
+              method: 'POST',
+              body: fd,
+            });
+          }
         }
 
         const totalFiles = (screenshotDataUrl ? 1 : 0) + extraFiles.length;
         setSuccess(
-          `Informação ${created.code} salva com sucesso${totalFiles > 0 ? ` (${totalFiles} anexo${totalFiles > 1 ? 's' : ''})!` : '!'}`,
+          targetIds.length > 1
+            ? `Informação registrada para ${targetIds.length} setores (${created.code}+)!`
+            : `Informação ${created.code} salva com sucesso${totalFiles > 0 ? ` (${totalFiles} anexo${totalFiles > 1 ? 's' : ''})!` : '!'}`,
         );
       }
 
       setTitle('');
       setDescription('');
       setDueDate('');
+      setAssigneeId('');
       setScreenshotDataUrl(null);
       setExtraFiles([]);
       await loadWorkspaceData();
@@ -891,18 +904,57 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                         </select>
                       </div>
                       <div className="min-w-0">
-                        <label className="block font-medium mb-1">Setor</label>
+                        <label className="block font-medium mb-1">Para Usuário (opcional)</label>
                         <select
-                          value={departmentId}
-                          onChange={(e) => setDepartmentId(e.target.value)}
+                          value={assigneeId}
+                          onChange={(e) => setAssigneeId(e.target.value)}
                           className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                         >
-                          {departments.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
+                          <option value="">Sem usuário específico</option>
+                          {directory.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name}
                             </option>
                           ))}
                         </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-medium">
+                          Setores ({departmentIds.length} selecionado{departmentIds.length === 1 ? '' : 's'})
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setDepartmentIds(departments.map((d) => d.id))}
+                          className="text-[10px] text-indigo-600 hover:underline font-medium"
+                        >
+                          Todos
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1 p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 max-h-24 overflow-y-auto">
+                        {departments.map((d) => {
+                          const checked = departmentIds.includes(d.id);
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              onClick={() =>
+                                setDepartmentIds((prev) =>
+                                  checked ? prev.filter((id) => id !== d.id) : [...prev, d.id],
+                                )
+                              }
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
+                                checked
+                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              {d.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 

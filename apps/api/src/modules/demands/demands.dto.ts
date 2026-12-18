@@ -50,8 +50,14 @@ export class CreateDemandDto {
   @IsUUID()
   assigneeId?: string | null;
 
+  @IsOptional()
   @IsUUID('4', { message: 'Selecione o setor responsável.' })
-  departmentId: string;
+  departmentId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true, message: 'Setor inválido selecionado.' })
+  departmentIds?: string[];
 
   @IsOptional()
   @IsUUID()
