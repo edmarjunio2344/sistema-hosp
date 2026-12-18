@@ -14,6 +14,7 @@ import { TrainingsModule } from './modules/trainings/trainings.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ExtensionModule } from './modules/extension/extension.module';
+import { QualityModule } from './modules/quality/quality.module';
 import { SeedService } from './database/seed.service';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { AuditContextInterceptor } from './common/audit-context.interceptor';
@@ -39,6 +40,7 @@ import { AuditContextInterceptor } from './common/audit-context.interceptor';
     TrainingsModule,
     ReportsModule,
     ExtensionModule,
+    QualityModule,
   ],
   providers: [
     SeedService,

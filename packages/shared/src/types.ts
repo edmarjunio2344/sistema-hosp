@@ -4,6 +4,12 @@ import {
   DemandPriority,
   DemandRelationType,
   DemandStatus,
+  NcActionStatus,
+  NcClassification,
+  NcEffectivenessResult,
+  NcRiskLevel,
+  NcRootCauseMethod,
+  NcStage,
   OriginChannel,
   OriginSurface,
   TrainingLevel,
@@ -362,5 +368,94 @@ export interface ReportsOverviewDto {
     acknowledgmentsCount: number;
     activeUsersCount: number;
   }>;
+}
+
+// ============================================================================
+// MÓDULO DE QUALIDADE / NÃO CONFORMIDADES (RNC)
+// ============================================================================
+export interface QualityActionPlanDto {
+  id: string;
+  qualityRecordId: string;
+  whatAction: string;
+  whyReason: string | null;
+  whereLocation: string | null;
+  howMethod: string | null;
+  whoUserId: string | null;
+  whoName: string | null;
+  whenDueDate: string | null;
+  status: NcActionStatus;
+  evidenceNotes: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface QualityEvidenceDto {
+  id: string;
+  qualityRecordId: string;
+  actionPlanId: string | null;
+  stage: 'ABERTURA' | 'CONTENCAO' | 'EXECUCAO' | 'EFICACIA';
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedByName: string | null;
+  createdAt: string;
+}
+
+export interface QualityTimelineDto {
+  id: string;
+  actorLabel: string;
+  action: string;
+  fromStage: NcStage | null;
+  toStage: NcStage | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface QualityRecordSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  occurrenceLocation: string | null;
+  occurrenceDate: string | null;
+  isAnonymous: boolean;
+  reporterName: string | null;
+  stage: NcStage;
+  classification: NcClassification | null;
+  riskLevel: NcRiskLevel | null;
+  targetDepartmentId: string | null;
+  targetDepartmentName: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  responseDueDate: string | null;
+  effectivenessDueDate: string | null;
+  effectivenessResult: NcEffectivenessResult | null;
+  actionPlansCount: number;
+  actionPlansCompleted: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QualityRecordDetailDto extends QualityRecordSummaryDto {
+  description: string;
+  immediateAction: string | null;
+  triageNotes: string | null;
+  triagedByName: string | null;
+  triagedAt: string | null;
+  rootCauseMethod: NcRootCauseMethod | null;
+  rootCauseData: Record<string, any>;
+  rootCauseSummary: string | null;
+  analysisSubmittedAt: string | null;
+  validationNotes: string | null;
+  validatedByName: string | null;
+  validatedAt: string | null;
+  executionNotes: string | null;
+  executionCompletedAt: string | null;
+  effectivenessNotes: string | null;
+  effectivenessCheckedByName: string | null;
+  effectivenessCheckedAt: string | null;
+  isQualityMember: boolean;
+  actionPlans: QualityActionPlanDto[];
+  evidences: QualityEvidenceDto[];
+  timeline: QualityTimelineDto[];
 }
 

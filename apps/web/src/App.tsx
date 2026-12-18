@@ -14,6 +14,8 @@ import { AuditPage } from './pages/AuditPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { InviteAcceptPage } from './pages/InviteAcceptPage';
+import { QualityPage } from './pages/QualityPage';
+import { QualityDetailPage } from './pages/QualityDetailPage';
 
 const ProtectedRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -41,6 +43,8 @@ export const App: React.FC = () => {
             <Route element={<ProtectedRoutes />}>
               <Route path="/demands" element={<DemandsPage />} />
               <Route path="/demands/:id" element={<DemandDetailPage />} />
+              <Route path="/quality" element={<QualityPage />} />
+              <Route path="/quality/:id" element={<QualityDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/trainings" element={<TrainingsPage />} />
               <Route path="/trainings/:id" element={<TrainingDetailPage />} />

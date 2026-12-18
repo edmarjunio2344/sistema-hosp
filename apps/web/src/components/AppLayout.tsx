@@ -15,6 +15,7 @@ import {
   Puzzle,
   Search,
   Settings2,
+  ShieldAlert,
   ShieldCheck,
   Sun,
   X,
@@ -75,6 +76,12 @@ export const AppLayout: React.FC = () => {
       to: '/demands',
       label: 'Informações',
       icon: ClipboardList,
+      show: true,
+    },
+    {
+      to: '/quality',
+      label: 'Qualidade (RNC)',
+      icon: ShieldAlert,
       show: true,
     },
     {

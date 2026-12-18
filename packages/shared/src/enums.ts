@@ -49,3 +49,36 @@ export const TRAINING_VERSION_STATUSES = [
   'OBSOLETO',
 ] as const;
 export type TrainingVersionStatus = (typeof TRAINING_VERSION_STATUSES)[number];
+
+// Módulo de Qualidade / Não Conformidades (RNC)
+export const NC_STAGES = [
+  'TRIAGEM_QUALIDADE',
+  'AGUARDANDO_ANALISE_SETOR',
+  'AGUARDANDO_VALIDACAO_QUALIDADE',
+  'DEVOLVIDA_AJUSTE',
+  'EM_EXECUCAO',
+  'VERIFICACAO_EFICACIA',
+  'ENCERRADA',
+] as const;
+export type NcStage = (typeof NC_STAGES)[number];
+
+export const NC_CLASSIFICATIONS = [
+  'NAO_CONFORMIDADE',
+  'EVENTO_ADVERSO',
+  'QUASE_ERRO',
+  'SUGESTAO_MELHORIA',
+  'DUVIDA_PROCESSO',
+] as const;
+export type NcClassification = (typeof NC_CLASSIFICATIONS)[number];
+
+export const NC_RISK_LEVELS = ['BAIXO', 'MODERADO', 'ALTO', 'CRITICO'] as const;
+export type NcRiskLevel = (typeof NC_RISK_LEVELS)[number];
+
+export const NC_ROOT_CAUSE_METHODS = ['CINCO_PORQUES', 'ISHIKAWA', 'OUTRO'] as const;
+export type NcRootCauseMethod = (typeof NC_ROOT_CAUSE_METHODS)[number];
+
+export const NC_ACTION_STATUSES = ['PENDENTE', 'EM_ANDAMENTO', 'CONCLUIDA'] as const;
+export type NcActionStatus = (typeof NC_ACTION_STATUSES)[number];
+
+export const NC_EFFECTIVENESS_RESULTS = ['EFICAZ', 'INEFICAZ'] as const;
+export type NcEffectivenessResult = (typeof NC_EFFECTIVENESS_RESULTS)[number];

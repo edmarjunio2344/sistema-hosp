@@ -2,6 +2,12 @@ import {
   DemandPriority,
   DemandRelationType,
   DemandStatus,
+  NcActionStatus,
+  NcClassification,
+  NcEffectivenessResult,
+  NcRiskLevel,
+  NcRootCauseMethod,
+  NcStage,
   OriginChannel,
   TrainingLevel,
   TrainingVersionStatus,
@@ -55,4 +61,46 @@ export const TRAINING_STATUS_LABELS: Record<TrainingVersionStatus, string> = {
   EM_REVISAO: 'Em Revisão',
   PUBLICADO: 'Publicado',
   OBSOLETO: 'Obsoleto',
+};
+
+export const NC_STAGE_LABELS: Record<NcStage, string> = {
+  TRIAGEM_QUALIDADE: 'Triagem da Qualidade',
+  AGUARDANDO_ANALISE_SETOR: 'Análise do Setor',
+  AGUARDANDO_VALIDACAO_QUALIDADE: 'Validação da Qualidade',
+  DEVOLVIDA_AJUSTE: 'Devolvida p/ Ajuste',
+  EM_EXECUCAO: 'Em Execução',
+  VERIFICACAO_EFICACIA: 'Verificação de Eficácia',
+  ENCERRADA: 'Encerrada',
+};
+
+export const NC_CLASSIFICATION_LABELS: Record<NcClassification, string> = {
+  NAO_CONFORMIDADE: 'Não Conformidade',
+  EVENTO_ADVERSO: 'Evento Adverso',
+  QUASE_ERRO: 'Quase Erro (Near Miss)',
+  SUGESTAO_MELHORIA: 'Sugestão de Melhoria',
+  DUVIDA_PROCESSO: 'Dúvida de Processo',
+};
+
+export const NC_RISK_LABELS: Record<NcRiskLevel, string> = {
+  BAIXO: 'Baixo',
+  MODERADO: 'Moderado',
+  ALTO: 'Alto',
+  CRITICO: 'Crítico',
+};
+
+export const NC_ROOT_CAUSE_METHOD_LABELS: Record<NcRootCauseMethod, string> = {
+  CINCO_PORQUES: '5 Porquês',
+  ISHIKAWA: 'Diagrama de Ishikawa (6M)',
+  OUTRO: 'Análise Livre',
+};
+
+export const NC_ACTION_STATUS_LABELS: Record<NcActionStatus, string> = {
+  PENDENTE: 'Pendente',
+  EM_ANDAMENTO: 'Em Andamento',
+  CONCLUIDA: 'Concluída',
+};
+
+export const NC_EFFECTIVENESS_LABELS: Record<NcEffectivenessResult, string> = {
+  EFICAZ: 'Eficaz (Encerrada)',
+  INEFICAZ: 'Ineficaz (Reaberta)',
 };
