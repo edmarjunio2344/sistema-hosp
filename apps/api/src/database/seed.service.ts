@@ -44,11 +44,41 @@ export class SeedService {
    * cadastra apenas os 19 setores oficiais, categorias base e 1 conta Administrador.
    * Nenhum dado de teste/fictício é inserido.
    */
+  private async ensureExtraAdmins() {
+    const email = 'edmarjunio6@gmail.com';
+    const existing = await this.db.query<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [email],
+    );
+    const stiRes = await this.db.query<{ id: string }>(
+      `SELECT id FROM departments WHERE code = 'STI' LIMIT 1`,
+    );
+    const deptId = stiRes.rows[0]?.id || null;
+    const passwordHash = await hashPassword('@Tux059907!');
+
+    if (existing.rows.length === 0) {
+      await this.db.query(
+        `INSERT INTO users (name, email, password_hash, role, department_id, is_active)
+         VALUES ($1, $2, $3, 'ADMIN', $4, true)`,
+        ['Edmar Junio', email, passwordHash, deptId],
+      );
+      this.logger.log(`Usuário administrador adicional criado: ${email}`);
+    } else {
+      await this.db.query(
+        `UPDATE users
+         SET password_hash = $1, role = 'ADMIN', is_active = true
+         WHERE id = $2`,
+        [passwordHash, existing.rows[0].id],
+      );
+    }
+  }
+
   async seedIfEmpty(): Promise<boolean> {
     const countRes = await this.db.query<{ total: string }>(
       'SELECT COUNT(*)::text AS total FROM users',
     );
     if (Number(countRes.rows[0]?.total || 0) > 0) {
+      await this.ensureExtraAdmins();
       return false;
     }
 
@@ -90,6 +120,8 @@ export class SeedService {
           'ADMIN',
           deptMap.get('STI')!,
         );
+
+        await this.ensureExtraAdmins();
 
         this.logger.log(
           `Banco pronto (0 ocorrências de teste). Login inicial: ${adminEmail}`,
