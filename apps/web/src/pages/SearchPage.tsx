@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SearchableUserSelect } from '../components/SearchableUserSelect';
 import {
   Bookmark,
   Download,
@@ -332,30 +333,20 @@ export const SearchPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <select
+              <SearchableUserSelect
+                users={directory}
                 value={requesterId}
-                onChange={(e) => setRequesterId(e.target.value)}
-                className="w-full min-w-0 px-3 py-2 input-clean"
-              >
-                <option value="">Responsável pela criação: Todos</option>
-                {directory.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={setRequesterId}
+                emptyLabel="Responsável pela criação: Todos"
+                placeholder="Pesquisar criador..."
+              />
+              <SearchableUserSelect
+                users={directory}
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full min-w-0 px-3 py-2 input-clean"
-              >
-                <option value="">Pessoa de referência: Todas</option>
-                {directory.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setAssigneeId}
+                emptyLabel="Pessoa de referência: Todas"
+                placeholder="Pesquisar usuário..."
+              />
               <input
                 type="text"
                 value={tag}

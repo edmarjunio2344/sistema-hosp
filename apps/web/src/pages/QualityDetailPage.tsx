@@ -32,6 +32,7 @@ import {
 } from '@rdt/shared';
 import { apiFetch } from '../lib/api';
 import { formatDateBr, formatDateTimeBr } from '../lib/format';
+import { SearchableUserSelect } from '../components/SearchableUserSelect';
 
 interface DirectoryUser {
   id: string;
@@ -86,6 +87,7 @@ export const QualityDetailPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [viewStep, setViewStep] = useState<number>(1);
 
   // Etapa 2: Triagem
   const [classification, setClassification] = useState<NcClassification>('NAO_CONFORMIDADE');
@@ -175,6 +177,13 @@ export const QualityDetailPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (record) {
+      const idx = STAGE_TO_STEP_INDEX[record.stage] ?? 1;
+      setViewStep(record.stage === 'ENCERRADA' ? 5 : idx);
+    }
+  }, [record?.id, record?.stage]);
 
   const handleTriage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -390,28 +399,49 @@ export const QualityDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Stepper das 6 etapas */}
+      {/* Stepper das 6 etapas (clicável para conferir etapas anteriores) */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
         {WORKFLOW_STEPS.map((st, idx) => {
           const done = currentStepIdx > idx || record.stage === 'ENCERRADA';
           const active = currentStepIdx === idx && record.stage !== 'ENCERRADA';
+          const reachable = done || active;
+          const isSelected = viewStep === idx;
           return (
-            <div
+            <button
               key={st.key}
-              className={`p-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 ${
+              type="button"
+              disabled={!reachable}
+              onClick={() => reachable && setViewStep(idx)}
+              title={reachable ? `Conferir ${st.label}` : 'Etapa ainda não alcançada'}
+              className={`p-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 text-left transition-all ${
                 done
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 hover:border-emerald-500'
                   : active
                     ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 text-indigo-700 dark:text-indigo-200'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400'
-              }`}
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400 opacity-60 cursor-not-allowed'
+              } ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-950' : ''}`}
             >
               {done ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <Clock className="w-3.5 h-3.5 shrink-0" />}
               <span className="truncate">{st.label}</span>
-            </div>
+            </button>
           );
         })}
       </div>
+
+      {viewStep !== currentStepIdx && record.stage !== 'ENCERRADA' && (
+        <div className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+          <span className="text-slate-600 dark:text-slate-300">
+            Visualizando etapa concluída: <strong>{WORKFLOW_STEPS[viewStep]?.label}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setViewStep(currentStepIdx)}
+            className="text-indigo-600 hover:underline font-semibold"
+          >
+            Ir para etapa atual ({WORKFLOW_STEPS[currentStepIdx]?.label}) →
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 text-xs text-rose-700 dark:text-rose-300">
@@ -467,8 +497,194 @@ export const QualityDetailPage: React.FC = () => {
         )}
       </div>
 
+      {/* VISUALIZAÇÃO DE ETAPA CONCLUÍDA / ANTERIOR */}
+      {(viewStep !== currentStepIdx || record.stage === 'ENCERRADA') && (
+        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+          <h2 className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+            Conferência — {WORKFLOW_STEPS[viewStep]?.label}
+          </h2>
+
+          {viewStep === 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <span className="text-slate-400 block">Aberto por</span>
+                <span className="font-semibold">
+                  {record.isAnonymous ? 'Colaborador Anônimo' : record.reporterName || 'Colaborador'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Data do Registro</span>
+                <span className="font-semibold">{formatDateTimeBr(record.createdAt)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Local da Ocorrência</span>
+                <span className="font-semibold">{record.occurrenceLocation || 'Não informado'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Data da Ocorrência</span>
+                <span className="font-semibold">
+                  {record.occurrenceDate ? formatDateTimeBr(record.occurrenceDate) : 'Não informada'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {viewStep === 1 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <span className="text-slate-400 block">Classificação</span>
+                <span className="font-semibold">
+                  {record.classification ? NC_CLASSIFICATION_LABELS[record.classification] : '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Nível de Risco</span>
+                <span className="font-semibold">
+                  {record.riskLevel ? NC_RISK_LABELS[record.riskLevel] : '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Setor / Responsável</span>
+                <span className="font-semibold">
+                  {record.targetDepartmentName || '—'}
+                  {record.responsibleUserName ? ` • ${record.responsibleUserName}` : ''}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Prazo para Retorno</span>
+                <span className="font-semibold">
+                  {record.responseDueDate ? formatDateBr(record.responseDueDate) : 'Não definido'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Triado por</span>
+                <span className="font-semibold">
+                  {record.triagedByName || 'Qualidade'}
+                  {record.triagedAt ? ` em ${formatDateTimeBr(record.triagedAt)}` : ''}
+                </span>
+              </div>
+              {record.triageNotes && (
+                <div className="sm:col-span-3">
+                  <span className="text-slate-400 block">Observações da Triagem</span>
+                  <span>{record.triageNotes}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {viewStep === 2 && (
+            <div className="space-y-3">
+              <div>
+                <span className="text-slate-400 block">Método de Causa Raiz</span>
+                <span className="font-semibold">
+                  {record.rootCauseMethod
+                    ? NC_ROOT_CAUSE_METHOD_LABELS[record.rootCauseMethod]
+                    : '—'}
+                </span>
+              </div>
+              {record.rootCauseMethod === 'CINCO_PORQUES' &&
+                Array.isArray(record.rootCauseData?.whys) && (
+                  <div className="space-y-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-950">
+                    {record.rootCauseData.whys.map((w: string, i: number) => (
+                      <div key={i}>
+                        <strong>{i + 1}º Por quê:</strong> {w}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              {record.rootCauseMethod === 'ISHIKAWA' && record.rootCauseData?.ishikawa && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950">
+                  {ISHIKAWA_MS.map((m) =>
+                    record.rootCauseData.ishikawa[m.key] ? (
+                      <div key={m.key}>
+                        <strong>{m.label}:</strong> {record.rootCauseData.ishikawa[m.key]}
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+              )}
+              {record.rootCauseSummary && (
+                <div>
+                  <span className="text-slate-400 block">Conclusão da Causa Raiz</span>
+                  <span className="font-medium">{record.rootCauseSummary}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {viewStep === 3 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <span className="text-slate-400 block">Validado por</span>
+                <span className="font-semibold">
+                  {record.validatedByName || 'Qualidade'}
+                  {record.validatedAt ? ` em ${formatDateTimeBr(record.validatedAt)}` : ''}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Prazo de Eficácia</span>
+                <span className="font-semibold">
+                  {record.effectivenessDueDate ? formatDateBr(record.effectivenessDueDate) : '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Parecer da Qualidade</span>
+                <span>{record.validationNotes || 'Plano aprovado.'}</span>
+              </div>
+            </div>
+          )}
+
+          {viewStep === 4 && (
+            <div className="space-y-2">
+              <div>
+                <span className="text-slate-400 block">Conclusão da Execução</span>
+                <span className="font-semibold">
+                  {record.executionCompletedAt
+                    ? formatDateTimeBr(record.executionCompletedAt)
+                    : 'Em execução'}
+                </span>
+              </div>
+              {record.executionNotes && (
+                <div>
+                  <span className="text-slate-400 block">Resumo da Execução</span>
+                  <span>{record.executionNotes}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {viewStep === 5 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <span className="text-slate-400 block">Resultado</span>
+                <span className="font-semibold">
+                  {record.effectivenessResult === 'EFICAZ'
+                    ? 'Eficaz (Encerrada)'
+                    : record.effectivenessResult === 'INEFICAZ'
+                      ? 'Ineficaz (Reaberta)'
+                      : 'Aguardando verificação'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Verificado por</span>
+                <span className="font-semibold">
+                  {record.effectivenessCheckedByName || '—'}
+                  {record.effectivenessCheckedAt
+                    ? ` em ${formatDateTimeBr(record.effectivenessCheckedAt)}`
+                    : ''}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Parecer de Eficácia</span>
+                <span>{record.effectivenessNotes || '—'}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ETAPA 2: TRIAGEM DA QUALIDADE */}
-      {record.stage === 'TRIAGEM_QUALIDADE' && (
+      {record.stage === 'TRIAGEM_QUALIDADE' && viewStep === 1 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-indigo-600" />
@@ -540,18 +756,13 @@ export const QualityDetailPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Responsável pela Análise</label>
-                  <select
+                  <SearchableUserSelect
+                    users={directory}
                     value={responsibleUserId}
-                    onChange={(e) => setResponsibleUserId(e.target.value)}
-                    className="w-full px-3 py-2 input-clean"
-                  >
-                    <option value="">Definido pelo Gestor do Setor</option>
-                    {directory.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setResponsibleUserId}
+                    emptyLabel="Definido pelo Gestor do Setor"
+                    placeholder="Pesquisar responsável..."
+                  />
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Prazo para Retorno</label>
@@ -587,7 +798,7 @@ export const QualityDetailPage: React.FC = () => {
       )}
 
       {/* ETAPA 3: ANÁLISE DE CAUSA RAIZ + PLANO DE AÇÃO 5W2H */}
-      {(record.stage === 'AGUARDANDO_ANALISE_SETOR' || record.stage === 'DEVOLVIDA_AJUSTE') && (
+      {(record.stage === 'AGUARDANDO_ANALISE_SETOR' || record.stage === 'DEVOLVIDA_AJUSTE') && viewStep === 2 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900 space-y-4">
           <h2 className="text-sm font-bold">
             Etapa 3 — Análise de Causa Raiz & Plano de Ação (5W2H)
@@ -765,24 +976,19 @@ export const QualityDetailPage: React.FC = () => {
                       placeholder="Onde? (Where)"
                       className="px-2.5 py-1.5 input-clean"
                     />
-                    <select
+                    <SearchableUserSelect
+                      users={directory}
                       value={ap.whoUserId}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setActionPlans((prev) =>
                           prev.map((item, i) =>
-                            i === idx ? { ...item, whoUserId: e.target.value } : item,
+                            i === idx ? { ...item, whoUserId: val } : item,
                           ),
                         )
                       }
-                      className="px-2.5 py-1.5 input-clean"
-                    >
-                      <option value="">Quem executará? (Who)</option>
-                      {directory.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
+                      emptyLabel="Quem executará? (Who)"
+                      placeholder="Pesquisar executor..."
+                    />
                     <input
                       type="date"
                       value={ap.whenDueDate}
@@ -861,7 +1067,7 @@ export const QualityDetailPage: React.FC = () => {
         )}
 
       {/* ETAPA 4: VALIDAÇÃO DA QUALIDADE */}
-      {record.stage === 'AGUARDANDO_VALIDACAO_QUALIDADE' && (
+      {record.stage === 'AGUARDANDO_VALIDACAO_QUALIDADE' && viewStep === 3 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900 space-y-3 text-xs">
           <h2 className="text-sm font-bold">Etapa 4 — Validação da Qualidade</h2>
           {!record.isQualityMember ? (
@@ -918,7 +1124,7 @@ export const QualityDetailPage: React.FC = () => {
       )}
 
       {/* ETAPA 5: EXECUÇÃO E EVIDÊNCIAS */}
-      {record.stage === 'EM_EXECUCAO' && (
+      {record.stage === 'EM_EXECUCAO' && viewStep === 4 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-900 space-y-3 text-xs">
           <h2 className="text-sm font-bold">Etapa 5 — Execução & Evidências de Conclusão</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -958,7 +1164,7 @@ export const QualityDetailPage: React.FC = () => {
       )}
 
       {/* ETAPA 6: VERIFICAÇÃO DE EFICÁCIA */}
-      {record.stage === 'VERIFICACAO_EFICACIA' && (
+      {record.stage === 'VERIFICACAO_EFICACIA' && viewStep === 5 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-900 space-y-3 text-xs">
           <h2 className="text-sm font-bold flex items-center gap-2">
             <FileCheck2 className="w-4 h-4 text-teal-600" />

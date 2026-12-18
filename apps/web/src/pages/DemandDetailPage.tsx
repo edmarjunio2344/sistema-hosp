@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { SearchableUserSelect } from '../components/SearchableUserSelect';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1005,18 +1006,13 @@ export const DemandDetailPage: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <label className="block text-xs font-medium mb-1">Pessoa de referência (Opcional)</label>
-                <select
+                <SearchableUserSelect
+                  users={directory}
                   value={editAssigneeId}
-                  onChange={(e) => setEditAssigneeId(e.target.value)}
-                  className="w-full min-w-0 px-2.5 py-2 text-xs input-clean"
-                >
-                  <option value="">Não aplicável</option>
-                  {directory.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setEditAssigneeId}
+                  emptyLabel="Não aplicável"
+                  placeholder="Pesquisar usuário..."
+                />
               </div>
             </div>
             <div>

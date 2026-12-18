@@ -51,6 +51,7 @@ export const AdminCatalogPage: React.FC = () => {
   const [editDeptId, setEditDeptId] = useState('');
   const [editNewPassword, setEditNewPassword] = useState('');
   const [savingUser, setSavingUser] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
 
   // Forms
   const [uName, setUName] = useState('');
@@ -504,6 +505,18 @@ export const AdminCatalogPage: React.FC = () => {
           )}
 
           <div className="surface-card overflow-hidden">
+            <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Pesquisar usuário por nome, e-mail ou setor..."
+                className="w-full max-w-sm px-3 py-1.5 text-xs input-clean"
+              />
+              <span className="text-[11px] text-slate-500 shrink-0">
+                {users.length} usuário(s)
+              </span>
+            </div>
             <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase text-slate-500">
@@ -517,7 +530,17 @@ export const AdminCatalogPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {users.map((u) => {
+                {users
+                  .filter((u) => {
+                    const q = userSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      u.name.toLowerCase().includes(q) ||
+                      u.email.toLowerCase().includes(q) ||
+                      (u.departmentName || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((u) => {
                   const extraNames = (u.allowedDepartmentNames || []).filter(
                     (n) => n !== u.departmentName,
                   );

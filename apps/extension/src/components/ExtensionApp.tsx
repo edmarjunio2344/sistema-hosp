@@ -107,6 +107,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const [dueDate, setDueDate] = useState('');
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState('');
+  const [userSearch, setUserSearch] = useState('');
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [sendToTutorialMode, setSendToTutorialMode] = useState(false);
@@ -905,17 +906,30 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                       </div>
                       <div className="min-w-0">
                         <label className="block font-medium mb-1">Para Usuário (opcional)</label>
+                        <input
+                          type="text"
+                          value={userSearch}
+                          onChange={(e) => setUserSearch(e.target.value)}
+                          placeholder="Filtrar usuário..."
+                          className="w-full mb-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px]"
+                        />
                         <select
                           value={assigneeId}
                           onChange={(e) => setAssigneeId(e.target.value)}
-                          className="w-full min-w-0 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          className="w-full min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
                         >
                           <option value="">Sem usuário específico</option>
-                          {directory.map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.name}
-                            </option>
-                          ))}
+                          {directory
+                            .filter((u) =>
+                              !userSearch.trim()
+                                ? true
+                                : u.name.toLowerCase().includes(userSearch.trim().toLowerCase()),
+                            )
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.name}
+                              </option>
+                            ))}
                         </select>
                       </div>
                     </div>

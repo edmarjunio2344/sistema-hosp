@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SearchableUserSelect } from '../components/SearchableUserSelect';
 import {
   Building2,
   Calendar as CalendarIcon,
@@ -931,36 +932,25 @@ export const DemandsPage: React.FC = () => {
                   <label className="block text-xs font-medium mb-1">
                     Responsável pela criação *
                   </label>
-                  <select
-                    required
+                  <SearchableUserSelect
+                    users={directory}
                     value={formRequesterId}
-                    onChange={(e) => setFormRequesterId(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-xs input-clean"
-                  >
-                    {directory.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setFormRequesterId}
+                    placeholder="Pesquisar criador..."
+                  />
                 </div>
 
                 <div className="min-w-0">
                   <label className="block text-xs font-medium mb-1">
                     Direcionar para Usuário (Opcional)
                   </label>
-                  <select
+                  <SearchableUserSelect
+                    users={directory}
                     value={formAssigneeId}
-                    onChange={(e) => setFormAssigneeId(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2 text-xs input-clean"
-                  >
-                    <option value="">Sem usuário específico (setor)</option>
-                    {directory.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setFormAssigneeId}
+                    emptyLabel="Sem usuário específico (setor)"
+                    placeholder="Pesquisar usuário..."
+                  />
                 </div>
 
                 <div className="min-w-0">
