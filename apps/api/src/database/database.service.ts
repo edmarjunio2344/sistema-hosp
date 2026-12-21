@@ -66,14 +66,23 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           : process.cwd();
         const resolved = path.resolve(baseDir, dataDir);
         fs.mkdirSync(resolved, { recursive: true });
-        // Limpa lock residual de encerramento abrupto do PGlite (postmaster.pid)
-        const pidFile = path.join(resolved, 'postmaster.pid');
-        if (fs.existsSync(pidFile)) {
-          try {
-            fs.unlinkSync(pidFile);
-            this.logger.warn(`Removido arquivo de trava residual: ${pidFile}`);
-          } catch {
-            // ignora se não for possível remover
+        // Limpa travas/sockets residuais de encerramento abrupto do PGlite no Windows
+        const staleLockFiles = [
+          'postmaster.pid',
+          '.s.PGSQL.5432.lock.out',
+          '.s.PGSQL.5432.lock.in',
+          '.s.PGSQL.5432.out',
+          '.s.PGSQL.5432.in',
+        ];
+        for (const lockName of staleLockFiles) {
+          const lockPath = path.join(resolved, lockName);
+          if (fs.existsSync(lockPath)) {
+            try {
+              fs.unlinkSync(lockPath);
+              this.logger.warn(`Removido arquivo de trava residual: ${lockPath}`);
+            } catch {
+              // ignora se não for possível remover
+            }
           }
         }
         this.logger.log(`Iniciando PostgreSQL embarcado (PGlite) em: ${resolved}`);

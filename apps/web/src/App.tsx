@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { AppLayout } from './components/AppLayout';
 import { LoginPage } from './pages/LoginPage';
+import { HomePage } from './pages/HomePage';
 import { DemandsPage } from './pages/DemandsPage';
 import { DemandDetailPage } from './pages/DemandDetailPage';
 import { SearchPage } from './pages/SearchPage';
@@ -41,18 +42,27 @@ export const App: React.FC = () => {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/convite/:token" element={<InviteAcceptPage />} />
             <Route element={<ProtectedRoutes />}>
-              <Route path="/demands" element={<DemandsPage />} />
-              <Route path="/demands/:id" element={<DemandDetailPage />} />
+              {/* Tela Inicial (Hub dos Módulos) */}
+              <Route path="/" element={<HomePage />} />
+
+              {/* Módulo de Qualidade */}
               <Route path="/quality" element={<QualityPage />} />
               <Route path="/quality/:id" element={<QualityDetailPage />} />
+
+              {/* Gestão de Informações */}
+              <Route path="/demands" element={<DemandsPage />} />
+              <Route path="/demands/:id" element={<DemandDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/trainings" element={<TrainingsPage />} />
               <Route path="/trainings/:id" element={<TrainingDetailPage />} />
               <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/audit" element={<AuditPage />} />
+
+              {/* Configurações */}
               <Route path="/admin" element={<AdminCatalogPage />} />
+              <Route path="/audit" element={<AuditPage />} />
               <Route path="/security" element={<SecurityPage />} />
-              <Route path="*" element={<Navigate to="/demands" replace />} />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </BrowserRouter>

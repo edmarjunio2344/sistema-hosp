@@ -67,7 +67,7 @@ export const InviteAcceptPage: React.FC = () => {
         },
       );
       completeSession(res.accessToken, res.user);
-      navigate('/demands', { replace: true });
+      navigate('/', { replace: true });
     } catch (err: any) {
       setSubmitError(err.message || 'Não foi possível criar sua conta.');
     } finally {

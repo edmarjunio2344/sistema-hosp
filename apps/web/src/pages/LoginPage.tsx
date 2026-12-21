@@ -32,7 +32,7 @@ export const LoginPage: React.FC = () => {
   }, []);
 
   if (user) {
-    return <Navigate to="/demands" replace />;
+    return <Navigate to="/" replace />;
   }
 
   const handleScreenMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
