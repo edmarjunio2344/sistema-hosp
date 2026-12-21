@@ -1,7 +1,12 @@
 import {
+  ActivityRiskCategory,
+  ActivityRiskStatus,
   DemandPriority,
   DemandRelationType,
   DemandStatus,
+  FlowchartNodeType,
+  IndicatorFrequency,
+  IndicatorPolarity,
   NcActionStatus,
   NcClassification,
   NcEffectivenessResult,
@@ -9,6 +14,10 @@ import {
   NcRootCauseMethod,
   NcStage,
   OriginChannel,
+  ProcessActivityStatus,
+  ProcessDocStatus,
+  ProcessDocType,
+  ProcessStatus,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -103,4 +112,90 @@ export const NC_ACTION_STATUS_LABELS: Record<NcActionStatus, string> = {
 export const NC_EFFECTIVENESS_LABELS: Record<NcEffectivenessResult, string> = {
   EFICAZ: 'Eficaz (Encerrada)',
   INEFICAZ: 'Ineficaz (Reaberta)',
+};
+
+export const PROCESS_STATUS_LABELS: Record<ProcessStatus, string> = {
+  RASCUNHO: 'Rascunho',
+  EM_REVISAO: 'Em Revisão',
+  ATIVO: 'Ativo / Vigente',
+  OBSOLETO: 'Obsoleto',
+};
+
+export const FLOWCHART_NODE_TYPE_LABELS: Record<FlowchartNodeType, string> = {
+  START: 'Início',
+  STEP: 'Etapa / Atividade',
+  DECISION: 'Decisão',
+  DOCUMENT: 'Documento / Registro',
+  END: 'Fim',
+};
+
+export const PROCESS_ACTIVITY_STATUS_LABELS: Record<ProcessActivityStatus, string> = {
+  MAPEADA: 'Mapeada',
+  EM_EXECUCAO: 'Em Execução',
+  EM_REVISAO: 'Em Revisão',
+  CONCLUIDA: 'Concluída',
+  BLOQUEADA: 'Bloqueada',
+};
+
+export const ACTIVITY_RISK_CATEGORY_LABELS: Record<ActivityRiskCategory, string> = {
+  OPERACIONAL: 'Operacional',
+  CLINICO: 'Clínico / Assistencial',
+  SEGURANCA_PACIENTE: 'Segurança do Paciente',
+  FINANCEIRO: 'Financeiro / Glosa',
+  LEGAL_LGPD: 'Legal / LGPD',
+  TECNOLOGICO: 'Tecnológico / TI',
+};
+
+export const ACTIVITY_RISK_STATUS_LABELS: Record<ActivityRiskStatus, string> = {
+  IDENTIFICADO: 'Identificado',
+  EM_MITIGACAO: 'Em Mitigação',
+  CONTROLADO: 'Controlado',
+  ACEITO: 'Aceito',
+};
+
+export const RISK_PROBABILITY_LABELS: Record<number, string> = {
+  1: '1 - Rara',
+  2: '2 - Improvável',
+  3: '3 - Possível',
+  4: '4 - Provável',
+  5: '5 - Quase Certa',
+};
+
+export const RISK_IMPACT_LABELS: Record<number, string> = {
+  1: '1 - Insignificante',
+  2: '2 - Menor',
+  3: '3 - Moderado',
+  4: '4 - Maior',
+  5: '5 - Catastrófico',
+};
+
+export const INDICATOR_POLARITY_LABELS: Record<IndicatorPolarity, string> = {
+  HIGHER_IS_BETTER: 'Quanto maior, melhor (≥ meta)',
+  LOWER_IS_BETTER: 'Quanto menor, melhor (≤ meta)',
+};
+
+export const INDICATOR_FREQUENCY_LABELS: Record<IndicatorFrequency, string> = {
+  DIARIA: 'Diária',
+  SEMANAL: 'Semanal',
+  QUINZENAL: 'Quinzenal',
+  MENSAL: 'Mensal',
+  TRIMESTRAL: 'Trimestral',
+  SEMESTRAL: 'Semestral',
+  ANUAL: 'Anual',
+};
+
+export const PROCESS_DOC_TYPE_LABELS: Record<ProcessDocType, string> = {
+  POP: 'POP (Procedimento Operacional Padrão)',
+  IT: 'IT (Instrução de Trabalho)',
+  CHECKLIST: 'Checklist',
+  FORMULARIO: 'Formulário / Registro',
+  POLITICA: 'Política / Protocolo',
+  OUTRO: 'Outro Documento',
+};
+
+export const PROCESS_DOC_STATUS_LABELS: Record<ProcessDocStatus, string> = {
+  RASCUNHO: 'Rascunho',
+  EM_REVISAO: 'Em Revisão',
+  VIGENTE: 'Vigente',
+  OBSOLETO: 'Obsoleto',
 };

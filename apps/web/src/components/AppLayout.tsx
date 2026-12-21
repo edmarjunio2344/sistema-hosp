@@ -24,6 +24,7 @@ import { TecnalUpSignature } from './TecnalUpSignature';
 import {
   findActiveSectionAndItem,
   getVisibleModuleSections,
+  isNavItemActive,
   ModuleSectionConfig,
 } from '../config/navigation';
 
@@ -173,13 +174,14 @@ export const AppLayout: React.FC = () => {
 
                 {section.items.map((item) => {
                   const Icon = item.icon;
+                  const active = isNavItemActive(location.pathname, item.to);
                   return (
                     <NavLink
                       key={item.to}
                       to={item.to}
-                      className={({ isActive }) =>
+                      className={() =>
                         `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 ${
-                          isActive
+                          active
                             ? accent.activeLink
                             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/50'
                         }`
@@ -426,14 +428,15 @@ export const AppLayout: React.FC = () => {
                   </div>
                   {section.items.map((item) => {
                     const Icon = item.icon;
+                    const active = isNavItemActive(location.pathname, item.to);
                     return (
                       <NavLink
                         key={item.to}
                         to={item.to}
                         onClick={() => setMobileOpen(false)}
-                        className={({ isActive }) =>
+                        className={() =>
                           `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm ${
-                            isActive
+                            active
                               ? accent.activeLink
                               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`

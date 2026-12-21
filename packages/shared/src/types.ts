@@ -1,9 +1,14 @@
 import {
+  ActivityRiskCategory,
+  ActivityRiskStatus,
   CategoryScope,
   CommentEventType,
   DemandPriority,
   DemandRelationType,
   DemandStatus,
+  FlowchartNodeType,
+  IndicatorFrequency,
+  IndicatorPolarity,
   NcActionStatus,
   NcClassification,
   NcEffectivenessResult,
@@ -12,6 +17,10 @@ import {
   NcStage,
   OriginChannel,
   OriginSurface,
+  ProcessActivityStatus,
+  ProcessDocStatus,
+  ProcessDocType,
+  ProcessStatus,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -457,5 +466,168 @@ export interface QualityRecordDetailDto extends QualityRecordSummaryDto {
   actionPlans: QualityActionPlanDto[];
   evidences: QualityEvidenceDto[];
   timeline: QualityTimelineDto[];
+}
+
+// ============================================================================
+// MÓDULO DE QUALIDADE — MAPEAMENTO DE PROCESSOS, FLUXOGRAMA, ATIVIDADES E RISCOS
+// ============================================================================
+export interface FlowchartNodeDto {
+  id: string;
+  type: FlowchartNodeType;
+  label: string;
+  description?: string;
+  responsibleRole?: string;
+  x: number;
+  y: number;
+}
+
+export interface FlowchartEdgeDto {
+  id: string;
+  source: string;
+  target: string;
+  label?: string;
+}
+
+export interface FlowchartDataDto {
+  nodes: FlowchartNodeDto[];
+  edges: FlowchartEdgeDto[];
+}
+
+export interface SipocDataDto {
+  suppliers: string[];
+  inputs: string[];
+  processSteps: string[];
+  outputs: string[];
+  customers: string[];
+  requirements?: string;
+}
+
+export interface ActivityRiskDto {
+  id: string;
+  activityId: string;
+  activityTitle?: string;
+  processId: string;
+  title: string;
+  category: ActivityRiskCategory;
+  cause: string | null;
+  consequence: string | null;
+  probability: number;
+  impact: number;
+  riskScore: number;
+  riskLevel: NcRiskLevel;
+  existingControls: string | null;
+  mitigationPlan: string | null;
+  ownerUserId: string | null;
+  ownerUserName: string | null;
+  status: ActivityRiskStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProcessActivityDto {
+  id: string;
+  processId: string;
+  flowchartNodeId: string | null;
+  stepOrder: number;
+  title: string;
+  description: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  responsibleRole: string | null;
+  systemId: string | null;
+  systemName: string | null;
+  inputs: string | null;
+  outputs: string | null;
+  slaHours: number | null;
+  status: ProcessActivityStatus;
+  risks: ActivityRiskDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QualityProcessSummaryDto {
+  id: string;
+  code: string;
+  name: string;
+  objective: string | null;
+  departmentId: string;
+  departmentName: string;
+  ownerUserId: string | null;
+  ownerUserName: string | null;
+  status: ProcessStatus;
+  version: string;
+  hasSipoc: boolean;
+  nodesCount: number;
+  activitiesCount: number;
+  risksCount: number;
+  indicatorsCount: number;
+  documentsCount: number;
+  highestRiskLevel: NcRiskLevel | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IndicatorMeasurementDto {
+  id: string;
+  indicatorId: string;
+  processId: string;
+  periodLabel: string;
+  measuredValue: number;
+  notes: string | null;
+  cause: string | null;
+  actionSuggestion: string | null;
+  analystUserId: string | null;
+  analystUserName: string | null;
+  recordedById: string | null;
+  recordedByName: string | null;
+  recordedAt: string;
+}
+
+export interface ProcessIndicatorDto {
+  id: string;
+  processId: string;
+  name: string;
+  description: string | null;
+  formula: string | null;
+  unit: string;
+  targetValue: number | null;
+  polarity: IndicatorPolarity;
+  frequency: IndicatorFrequency;
+  dataSource: string | null;
+  ownerUserId: string | null;
+  ownerUserName: string | null;
+  isActive: boolean;
+  measurements: IndicatorMeasurementDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProcessDocumentDto {
+  id: string;
+  processId: string;
+  docType: ProcessDocType;
+  docCode: string | null;
+  title: string;
+  version: string;
+  status: ProcessDocStatus;
+  reviewDueDate: string | null;
+  notes: string | null;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256Hash: string;
+  uploadedById: string | null;
+  uploadedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QualityProcessDetailDto extends QualityProcessSummaryDto {
+  sipoc: SipocDataDto;
+  flowchart: FlowchartDataDto;
+  activities: ProcessActivityDto[];
+  risks: ActivityRiskDto[];
+  indicators: ProcessIndicatorDto[];
+  documents: ProcessDocumentDto[];
 }
 

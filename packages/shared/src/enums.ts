@@ -82,3 +82,69 @@ export type NcActionStatus = (typeof NC_ACTION_STATUSES)[number];
 
 export const NC_EFFECTIVENESS_RESULTS = ['EFICAZ', 'INEFICAZ'] as const;
 export type NcEffectivenessResult = (typeof NC_EFFECTIVENESS_RESULTS)[number];
+
+// Módulo de Qualidade — Mapeamento de Processos, Fluxograma, Atividades e Riscos
+export const PROCESS_STATUSES = ['RASCUNHO', 'EM_REVISAO', 'ATIVO', 'OBSOLETO'] as const;
+export type ProcessStatus = (typeof PROCESS_STATUSES)[number];
+
+export const FLOWCHART_NODE_TYPES = ['START', 'STEP', 'DECISION', 'DOCUMENT', 'END'] as const;
+export type FlowchartNodeType = (typeof FLOWCHART_NODE_TYPES)[number];
+
+export const PROCESS_ACTIVITY_STATUSES = [
+  'MAPEADA',
+  'EM_EXECUCAO',
+  'EM_REVISAO',
+  'CONCLUIDA',
+  'BLOQUEADA',
+] as const;
+export type ProcessActivityStatus = (typeof PROCESS_ACTIVITY_STATUSES)[number];
+
+export const ACTIVITY_RISK_CATEGORIES = [
+  'OPERACIONAL',
+  'CLINICO',
+  'SEGURANCA_PACIENTE',
+  'FINANCEIRO',
+  'LEGAL_LGPD',
+  'TECNOLOGICO',
+] as const;
+export type ActivityRiskCategory = (typeof ACTIVITY_RISK_CATEGORIES)[number];
+
+export const ACTIVITY_RISK_STATUSES = [
+  'IDENTIFICADO',
+  'EM_MITIGACAO',
+  'CONTROLADO',
+  'ACEITO',
+] as const;
+export type ActivityRiskStatus = (typeof ACTIVITY_RISK_STATUSES)[number];
+
+export const INDICATOR_POLARITIES = ['HIGHER_IS_BETTER', 'LOWER_IS_BETTER'] as const;
+export type IndicatorPolarity = (typeof INDICATOR_POLARITIES)[number];
+
+export const INDICATOR_FREQUENCIES = [
+  'DIARIA',
+  'SEMANAL',
+  'QUINZENAL',
+  'MENSAL',
+  'TRIMESTRAL',
+  'SEMESTRAL',
+  'ANUAL',
+] as const;
+export type IndicatorFrequency = (typeof INDICATOR_FREQUENCIES)[number];
+
+export const PROCESS_DOC_TYPES = [
+  'POP',
+  'IT',
+  'CHECKLIST',
+  'FORMULARIO',
+  'POLITICA',
+  'OUTRO',
+] as const;
+export type ProcessDocType = (typeof PROCESS_DOC_TYPES)[number];
+
+export const PROCESS_DOC_STATUSES = [
+  'RASCUNHO',
+  'EM_REVISAO',
+  'VIGENTE',
+  'OBSOLETO',
+] as const;
+export type ProcessDocStatus = (typeof PROCESS_DOC_STATUSES)[number];

@@ -8,7 +8,12 @@ import {
   Settings2,
   ShieldAlert,
 } from 'lucide-react';
-import { DemandSummaryDto, QualityRecordSummaryDto, ROLE_LABELS } from '@rdt/shared';
+import {
+  DemandSummaryDto,
+  QualityProcessSummaryDto,
+  QualityRecordSummaryDto,
+  ROLE_LABELS,
+} from '@rdt/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { apiFetch } from '../lib/api';
 import {
@@ -18,6 +23,7 @@ import {
 } from '../config/navigation';
 
 interface HubStats {
+  processesTotal: number | null;
   qualityTotal: number | null;
   qualityOpen: number | null;
   qualityTriage: number | null;
@@ -86,6 +92,7 @@ const SECTION_ICONS: Record<ModuleSectionId, React.ElementType> = {
 export const HomePage: React.FC = () => {
   const { user } = useAuth();
   const [stats, setStats] = useState<HubStats>({
+    processesTotal: null,
     qualityTotal: null,
     qualityOpen: null,
     qualityTriage: null,
@@ -96,7 +103,8 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [qualityRes, demandsRes] = await Promise.allSettled([
+      const [processesRes, qualityRes, demandsRes] = await Promise.allSettled([
+        apiFetch<QualityProcessSummaryDto[]>('/quality-processes'),
         apiFetch<{ items: QualityRecordSummaryDto[] }>('/quality'),
         apiFetch<DemandSummaryDto[]>('/demands'),
       ]);
@@ -104,12 +112,18 @@ export const HomePage: React.FC = () => {
       if (!active) return;
 
       const next: HubStats = {
+        processesTotal: null,
         qualityTotal: null,
         qualityOpen: null,
         qualityTriage: null,
         demandsTotal: null,
         demandsOpen: null,
       };
+
+      if (processesRes.status === 'fulfilled') {
+        const list = Array.isArray(processesRes.value) ? processesRes.value : [];
+        next.processesTotal = list.length;
+      }
 
       if (qualityRes.status === 'fulfilled') {
         const list = qualityRes.value.items || [];
@@ -140,15 +154,19 @@ export const HomePage: React.FC = () => {
   const firstName = user.name.trim().split(' ')[0] || user.name;
 
   const renderSectionMeta = (sectionId: ModuleSectionId, style: (typeof SECTION_STYLES)['indigo']) => {
-    if (sectionId === 'quality' && stats.qualityTotal !== null) {
+    if (sectionId === 'quality' && (stats.qualityTotal !== null || stats.processesTotal !== null)) {
       return (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${style.statChip}`}>
-            {stats.qualityTotal} {stats.qualityTotal === 1 ? 'registro' : 'registros'}
-          </span>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-50/90 text-amber-800 border border-amber-200/70 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
-            {stats.qualityOpen ?? 0} em andamento
-          </span>
+          {stats.processesTotal !== null && (
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${style.statChip}`}>
+              {stats.processesTotal} {stats.processesTotal === 1 ? 'processo' : 'processos'}
+            </span>
+          )}
+          {stats.qualityTotal !== null && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-50/90 text-amber-800 border border-amber-200/70 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60">
+              {stats.qualityOpen ?? 0} RNCs abertas
+            </span>
+          )}
           {(stats.qualityTriage ?? 0) > 0 && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-50/90 text-rose-700 border border-rose-200/70 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60">
               {stats.qualityTriage} em triagem

@@ -17,6 +17,8 @@ import { SecurityPage } from './pages/SecurityPage';
 import { InviteAcceptPage } from './pages/InviteAcceptPage';
 import { QualityPage } from './pages/QualityPage';
 import { QualityDetailPage } from './pages/QualityDetailPage';
+import { ProcessMappingPage } from './pages/ProcessMappingPage';
+import { ProcessDetailPage } from './pages/ProcessDetailPage';
 
 const ProtectedRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -46,6 +48,8 @@ export const App: React.FC = () => {
               <Route path="/" element={<HomePage />} />
 
               {/* Módulo de Qualidade */}
+              <Route path="/quality/processes" element={<ProcessMappingPage />} />
+              <Route path="/quality/processes/:id" element={<ProcessDetailPage />} />
               <Route path="/quality" element={<QualityPage />} />
               <Route path="/quality/:id" element={<QualityDetailPage />} />
 

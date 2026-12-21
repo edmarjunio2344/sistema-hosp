@@ -8,6 +8,7 @@ import {
   Settings2,
   ShieldAlert,
   ShieldCheck,
+  Workflow,
 } from 'lucide-react';
 import { UserRole } from '@rdt/shared';
 
@@ -36,10 +37,16 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     id: 'quality',
     title: 'Módulo de Qualidade',
     shortTitle: 'Qualidade',
-    subtitle: 'Gestão de não conformidades, análise de causa raiz, planos 5W2H e eficácia.',
+    subtitle: 'Mapeamento de processos, fluxogramas, gestão de riscos e não conformidades (RNC).',
     badge: 'Qualidade',
     accent: 'emerald',
     items: [
+      {
+        to: '/quality/processes',
+        label: 'Mapeamento de Processos',
+        description: 'Processos por setor, fluxograma visual, atividades geradas e matriz de riscos',
+        icon: Workflow,
+      },
       {
         to: '/quality',
         label: 'Não Conformidades (RNC)',
@@ -120,6 +127,15 @@ export function getVisibleModuleSections(role: UserRole): ModuleSectionConfig[] 
   })).filter((section) => section.items.length > 0);
 }
 
+export function isNavItemActive(pathname: string, itemTo: string): boolean {
+  if (itemTo === '/quality') {
+    if (pathname === '/quality/processes' || pathname.startsWith('/quality/processes/')) {
+      return false;
+    }
+  }
+  return pathname === itemTo || pathname.startsWith(`${itemTo}/`);
+}
+
 export function findActiveSectionAndItem(
   pathname: string,
   role: UserRole,
@@ -127,7 +143,7 @@ export function findActiveSectionAndItem(
   const sections = getVisibleModuleSections(role);
   for (const section of sections) {
     for (const item of section.items) {
-      if (pathname === item.to || pathname.startsWith(`${item.to}/`)) {
+      if (isNavItemActive(pathname, item.to)) {
         return { section, item };
       }
     }

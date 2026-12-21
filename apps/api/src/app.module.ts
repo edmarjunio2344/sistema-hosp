@@ -15,6 +15,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { ReportsModule } from './modules/reports/reports.module';
 import { ExtensionModule } from './modules/extension/extension.module';
 import { QualityModule } from './modules/quality/quality.module';
+import { ProcessMappingModule } from './modules/quality/process-mapping.module';
 import { SeedService } from './database/seed.service';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { AuditContextInterceptor } from './common/audit-context.interceptor';
@@ -41,6 +42,7 @@ import { AuditContextInterceptor } from './common/audit-context.interceptor';
     ReportsModule,
     ExtensionModule,
     QualityModule,
+    ProcessMappingModule,
   ],
   providers: [
     SeedService,

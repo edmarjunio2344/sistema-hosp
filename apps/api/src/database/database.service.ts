@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { PGlite } from '@electric-sql/pglite';
 import { Pool, PoolClient } from 'pg';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -66,6 +67,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           : process.cwd();
         const resolved = path.resolve(baseDir, dataDir);
         fs.mkdirSync(resolved, { recursive: true });
+        // No Windows, o atributo ReadOnly (R) em diretórios faz o Emscripten/NodeFS
+        // recusar escrita (EACCES ao criar postmaster.pid -> RuntimeError: unreachable)
+        if (process.platform === 'win32') {
+          try {
+            execFileSync('attrib', ['-R', resolved], { stdio: 'ignore' });
+            execFileSync('attrib', ['-R', path.join(resolved, '*'), '/S', '/D'], {
+              stdio: 'ignore',
+            });
+          } catch {
+            // ignora caso o diretório ainda esteja vazio
+          }
+        }
         // Limpa travas/sockets residuais de encerramento abrupto do PGlite no Windows
         const staleLockFiles = [
           'postmaster.pid',

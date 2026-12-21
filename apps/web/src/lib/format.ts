@@ -15,6 +15,18 @@ export function formatDateBr(iso?: string | null): string {
   }).format(new Date(iso));
 }
 
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let idx = 0;
+  let val = bytes;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx++;
+  }
+  return `${val < 10 && idx > 0 ? val.toFixed(1) : Math.round(val)} ${units[idx]}`;
+}
+
 export function getDeadlineBadge(
   dueDate?: string | null,
   status?: DemandStatus,
