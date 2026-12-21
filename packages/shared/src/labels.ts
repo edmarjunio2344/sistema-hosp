@@ -1,6 +1,7 @@
 import {
   ActivityRiskCategory,
   ActivityRiskStatus,
+  BscPerspective,
   DemandPriority,
   DemandRelationType,
   DemandStatus,
@@ -13,11 +14,24 @@ import {
   NcRiskLevel,
   NcRootCauseMethod,
   NcStage,
+  OmbudsmanActionType,
+  OmbudsmanChannel,
+  OmbudsmanContactChannel,
+  OmbudsmanContactStatus,
+  OmbudsmanSatisfaction,
+  OmbudsmanStage,
+  OmbudsmanType,
   OriginChannel,
   ProcessActivityStatus,
   ProcessDocStatus,
   ProcessDocType,
   ProcessStatus,
+  StrategicActionEventType,
+  StrategicActionOrigin,
+  StrategicActionStatus,
+  StrategicObjectiveStatus,
+  StrategicPlanStatus,
+  SwotQuadrant,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -187,9 +201,12 @@ export const INDICATOR_FREQUENCY_LABELS: Record<IndicatorFrequency, string> = {
 export const PROCESS_DOC_TYPE_LABELS: Record<ProcessDocType, string> = {
   POP: 'POP (Procedimento Operacional Padrão)',
   IT: 'IT (Instrução de Trabalho)',
+  MANUAL: 'Manual (ex.: Manual de Conduta / Qualidade)',
+  POLITICA: 'Política / Norma',
+  PROTOCOLO: 'Protocolo Clínico / Assistencial',
+  REGIMENTO: 'Regimento / Regulamento',
   CHECKLIST: 'Checklist',
   FORMULARIO: 'Formulário / Registro',
-  POLITICA: 'Política / Protocolo',
   OUTRO: 'Outro Documento',
 };
 
@@ -198,4 +215,116 @@ export const PROCESS_DOC_STATUS_LABELS: Record<ProcessDocStatus, string> = {
   EM_REVISAO: 'Em Revisão',
   VIGENTE: 'Vigente',
   OBSOLETO: 'Obsoleto',
+};
+
+export const OMBUDSMAN_STAGE_LABELS: Record<OmbudsmanStage, string> = {
+  REGISTRADA: 'Registrada (Qualidade)',
+  ENCAMINHADA_SETOR: 'Em Análise do Setor',
+  EM_ACAO: 'Ações em Execução',
+  AGUARDANDO_CONTATO_PACIENTE: 'Aguardando Contato c/ Paciente',
+  CONCLUIDA: 'Concluída',
+};
+
+export const OMBUDSMAN_TYPE_LABELS: Record<OmbudsmanType, string> = {
+  RECLAMACAO: 'Reclamação',
+  ELOGIO: 'Elogio',
+  SUGESTAO: 'Sugestão',
+  DENUNCIA: 'Denúncia',
+  SOLICITACAO: 'Dúvida / Solicitação',
+};
+
+export const OMBUDSMAN_CHANNEL_LABELS: Record<OmbudsmanChannel, string> = {
+  PRESENCIAL: 'Presencial',
+  TELEFONE: 'Telefone',
+  WHATSAPP: 'WhatsApp',
+  EMAIL: 'E-mail',
+  URNA_PESQUISA: 'Urna / Pesquisa de Satisfação',
+  REDES_SOCIAIS: 'Redes Sociais / Google',
+  SITE: 'Site / Formulário',
+};
+
+export const OMBUDSMAN_ACTION_TYPE_LABELS: Record<OmbudsmanActionType, string> = {
+  CORRETIVA: 'Ação Corretiva',
+  PREVENTIVA: 'Ação Preventiva',
+  TREINAMENTO: 'Orientação / Treinamento',
+  RECONHECIMENTO: 'Reconhecimento / Feedback Positivo',
+  MELHORIA_PROCESSO: 'Melhoria de Processo',
+  OUTRA: 'Outra Ação',
+};
+
+export const OMBUDSMAN_CONTACT_CHANNEL_LABELS: Record<OmbudsmanContactChannel, string> = {
+  TELEFONE: 'Ligação Telefônica',
+  WHATSAPP: 'WhatsApp',
+  EMAIL: 'E-mail',
+  PRESENCIAL: 'Atendimento Presencial',
+  CARTA: 'Carta / Correspondência',
+};
+
+export const OMBUDSMAN_CONTACT_STATUS_LABELS: Record<OmbudsmanContactStatus, string> = {
+  REALIZADO_SUCESSO: 'Contato realizado com sucesso',
+  SEM_ATENDIMENTO: 'Tentativa sem atendimento',
+  RECADO_TERCEIROS: 'Recado deixado com familiar/terceiro',
+  NAO_DESEJOU_RETORNO: 'Paciente informou não desejar retorno',
+};
+
+export const OMBUDSMAN_SATISFACTION_LABELS: Record<OmbudsmanSatisfaction, string> = {
+  SATISFEITO: 'Satisfeito',
+  PARCIALMENTE_SATISFEITO: 'Parcialmente Satisfeito',
+  INSATISFEITO: 'Insatisfeito',
+  NAO_INFORMADO: 'Não informado',
+};
+
+export const STRATEGIC_PLAN_STATUS_LABELS: Record<StrategicPlanStatus, string> = {
+  EM_ELABORACAO: 'Em Elaboração',
+  ATIVO: 'Ativo / Vigente',
+  EM_REVISAO: 'Em Revisão',
+  CONCLUIDO: 'Concluído',
+  ARQUIVADO: 'Arquivado',
+};
+
+export const SWOT_QUADRANT_LABELS: Record<SwotQuadrant, string> = {
+  STRENGTH: 'Forças (Strengths)',
+  WEAKNESS: 'Fraquezas (Weaknesses)',
+  OPPORTUNITY: 'Oportunidades (Opportunities)',
+  THREAT: 'Ameaças (Threats)',
+};
+
+export const BSC_PERSPECTIVE_LABELS: Record<BscPerspective, string> = {
+  FINANCEIRA: 'Financeira',
+  CLIENTES: 'Clientes / Pacientes',
+  PROCESSOS_INTERNOS: 'Processos Internos',
+  APRENDIZADO_CRESCIMENTO: 'Aprendizado e Crescimento',
+};
+
+export const STRATEGIC_OBJECTIVE_STATUS_LABELS: Record<StrategicObjectiveStatus, string> = {
+  NAO_INICIADO: 'Não Iniciado',
+  EM_ANDAMENTO: 'Em Andamento',
+  EM_RISCO: 'Em Risco / Atenção',
+  CONCLUIDO: 'Concluído',
+  CANCELADO: 'Cancelado',
+};
+
+export const STRATEGIC_ACTION_STATUS_LABELS: Record<StrategicActionStatus, string> = {
+  PENDENTE: 'Pendente',
+  EM_ANDAMENTO: 'Em Andamento',
+  CONCLUIDA: 'Concluída',
+  ATRASADA: 'Atrasada',
+  CANCELADA: 'Cancelada',
+};
+
+export const STRATEGIC_ACTION_ORIGIN_LABELS: Record<StrategicActionOrigin, string> = {
+  PLANEJAMENTO_ESTRATEGICO: 'Planejamento Estratégico',
+  MELHORIA_CONTINUA: 'Melhoria Contínua',
+  AUDITORIA: 'Auditoria / Acreditação',
+  PROJETO_SETORIAL: 'Projeto Setorial',
+  REUNIAO_DIRETORIA: 'Reunião de Diretoria',
+  OUTRO: 'Outra Origem',
+};
+
+export const STRATEGIC_ACTION_EVENT_LABELS: Record<StrategicActionEventType, string> = {
+  CRIACAO: 'Criação',
+  CHECKIN: 'Acompanhamento',
+  STATUS_ALTERADO: 'Mudança de Status',
+  PROGRESSO_ALTERADO: 'Atualização de Progresso',
+  EDICAO: 'Edição de Dados',
 };

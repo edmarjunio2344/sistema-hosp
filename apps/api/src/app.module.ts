@@ -16,6 +16,9 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { ExtensionModule } from './modules/extension/extension.module';
 import { QualityModule } from './modules/quality/quality.module';
 import { ProcessMappingModule } from './modules/quality/process-mapping.module';
+import { QualityDocumentsModule } from './modules/quality/quality-documents.module';
+import { OmbudsmanModule } from './modules/quality/ombudsman.module';
+import { StrategyModule } from './modules/strategy/strategy.module';
 import { SeedService } from './database/seed.service';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { AuditContextInterceptor } from './common/audit-context.interceptor';
@@ -43,6 +46,9 @@ import { AuditContextInterceptor } from './common/audit-context.interceptor';
     ExtensionModule,
     QualityModule,
     ProcessMappingModule,
+    QualityDocumentsModule,
+    OmbudsmanModule,
+    StrategyModule,
   ],
   providers: [
     SeedService,

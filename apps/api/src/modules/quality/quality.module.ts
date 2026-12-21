@@ -439,16 +439,12 @@ export class QualityService {
     });
 
     const qualityUsers = await this.getQualityTeamUserIds();
-    await this.notifyUsers(
-      qualityUsers,
-      {
-        type: 'ASSIGNED',
-        title: `Nova ocorrência para triagem: ${created.code}`,
-        body: `${isAnon ? 'Registro Anônimo' : user.name}: "${created.title}"`,
-        linkUrl: `/quality/${created.id}`,
-      },
-      isAnon ? undefined : user.id,
-    );
+    await this.notifyUsers(qualityUsers, {
+      type: 'ASSIGNED',
+      title: `Nova Não Conformidade (RNC) aberta: ${created.code}`,
+      body: `${isAnon ? 'Registro Anônimo' : user.name}: "${created.title}" — aguardando triagem da Qualidade.`,
+      linkUrl: `/quality/${created.id}`,
+    });
 
     if (isAnon && !(await this.isQualityMember(user))) {
       // Para registro anônimo de colaborador comum, retorna apenas código/resumo sem expor usuário

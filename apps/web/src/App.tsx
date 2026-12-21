@@ -19,6 +19,12 @@ import { QualityPage } from './pages/QualityPage';
 import { QualityDetailPage } from './pages/QualityDetailPage';
 import { ProcessMappingPage } from './pages/ProcessMappingPage';
 import { ProcessDetailPage } from './pages/ProcessDetailPage';
+import { QualityDocumentsPage } from './pages/QualityDocumentsPage';
+import { OmbudsmanPage } from './pages/OmbudsmanPage';
+import { OmbudsmanDetailPage } from './pages/OmbudsmanDetailPage';
+import { StrategicPlansPage } from './pages/StrategicPlansPage';
+import { StrategicPlanDetailPage } from './pages/StrategicPlanDetailPage';
+import { StrategicActionsPage } from './pages/StrategicActionsPage';
 
 const ProtectedRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -50,8 +56,16 @@ export const App: React.FC = () => {
               {/* Módulo de Qualidade */}
               <Route path="/quality/processes" element={<ProcessMappingPage />} />
               <Route path="/quality/processes/:id" element={<ProcessDetailPage />} />
+              <Route path="/quality/documents" element={<QualityDocumentsPage />} />
+              <Route path="/quality/ombudsman" element={<OmbudsmanPage />} />
+              <Route path="/quality/ombudsman/:id" element={<OmbudsmanDetailPage />} />
               <Route path="/quality" element={<QualityPage />} />
               <Route path="/quality/:id" element={<QualityDetailPage />} />
+
+              {/* Planejamento Estratégico */}
+              <Route path="/strategy/plans" element={<StrategicPlansPage />} />
+              <Route path="/strategy/plans/:id" element={<StrategicPlanDetailPage />} />
+              <Route path="/strategy/actions" element={<StrategicActionsPage />} />
 
               {/* Gestão de Informações */}
               <Route path="/demands" element={<DemandsPage />} />

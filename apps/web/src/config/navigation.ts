@@ -2,8 +2,12 @@ import {
   BarChart3,
   BookOpen,
   ClipboardList,
+  Compass,
+  FileCheck2,
   KeyRound,
+  ListChecks,
   LucideIcon,
+  MessageSquareHeart,
   Search,
   Settings2,
   ShieldAlert,
@@ -12,7 +16,7 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@rdt/shared';
 
-export type ModuleSectionId = 'quality' | 'information' | 'settings';
+export type ModuleSectionId = 'quality' | 'strategy' | 'information' | 'settings';
 
 export interface NavItemConfig {
   to: string;
@@ -28,7 +32,7 @@ export interface ModuleSectionConfig {
   shortTitle: string;
   subtitle: string;
   badge?: string;
-  accent: 'emerald' | 'indigo' | 'slate';
+  accent: 'emerald' | 'violet' | 'indigo' | 'slate';
   items: NavItemConfig[];
 }
 
@@ -37,21 +41,55 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     id: 'quality',
     title: 'Módulo de Qualidade',
     shortTitle: 'Qualidade',
-    subtitle: 'Mapeamento de processos, fluxogramas, gestão de riscos e não conformidades (RNC).',
+    subtitle: 'Processos, documentos, ouvidoria, riscos e não conformidades (RNC).',
     badge: 'Qualidade',
     accent: 'emerald',
     items: [
       {
         to: '/quality/processes',
         label: 'Mapeamento de Processos',
-        description: 'Processos por setor, fluxograma visual, atividades geradas e matriz de riscos',
+        description: 'SIPOC, fluxograma visual, atividades, riscos, indicadores e POPs',
         icon: Workflow,
       },
       {
+        to: '/quality/documents',
+        label: 'Gestão de Documentos',
+        description: 'Lista Mestra de manuais, políticas, POPs, prazos de revisão e setores',
+        icon: FileCheck2,
+      },
+      {
+        to: '/quality/ombudsman',
+        label: 'Ouvidoria',
+        description: 'Manifestações de pacientes, encaminhamento a setores, ações e retorno',
+        icon: MessageSquareHeart,
+      },
+      {
         to: '/quality',
-        label: 'Não Conformidades (RNC)',
+        label: 'Não Conformidades',
         description: 'Abertura, triagem, causa raiz, plano de ação e verificação de eficácia',
         icon: ShieldAlert,
+      },
+    ],
+  },
+  {
+    id: 'strategy',
+    title: 'Planejamento Estratégico',
+    shortTitle: 'Estratégico',
+    subtitle: 'Ciclos estratégicos, participantes, Matriz SWOT, Objetivos BSC e Planos de Ação.',
+    badge: 'BSC & SWOT',
+    accent: 'violet',
+    items: [
+      {
+        to: '/strategy/plans',
+        label: 'Planejamentos Estratégicos',
+        description: 'Participantes, Matriz SWOT, objetivos por perspectiva BSC, ações e resumo',
+        icon: Compass,
+      },
+      {
+        to: '/strategy/actions',
+        label: 'Planos de Ação',
+        description: 'Central 5W2H para criar, monitorar, registrar check-ins e acompanhar em Kanban',
+        icon: ListChecks,
       },
     ],
   },
@@ -129,7 +167,14 @@ export function getVisibleModuleSections(role: UserRole): ModuleSectionConfig[] 
 
 export function isNavItemActive(pathname: string, itemTo: string): boolean {
   if (itemTo === '/quality') {
-    if (pathname === '/quality/processes' || pathname.startsWith('/quality/processes/')) {
+    if (
+      pathname === '/quality/processes' ||
+      pathname.startsWith('/quality/processes/') ||
+      pathname === '/quality/documents' ||
+      pathname.startsWith('/quality/documents/') ||
+      pathname === '/quality/ombudsman' ||
+      pathname.startsWith('/quality/ombudsman/')
+    ) {
       return false;
     }
   }

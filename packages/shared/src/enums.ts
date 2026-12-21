@@ -134,9 +134,12 @@ export type IndicatorFrequency = (typeof INDICATOR_FREQUENCIES)[number];
 export const PROCESS_DOC_TYPES = [
   'POP',
   'IT',
+  'MANUAL',
+  'POLITICA',
+  'PROTOCOLO',
+  'REGIMENTO',
   'CHECKLIST',
   'FORMULARIO',
-  'POLITICA',
   'OUTRO',
 ] as const;
 export type ProcessDocType = (typeof PROCESS_DOC_TYPES)[number];
@@ -148,3 +151,131 @@ export const PROCESS_DOC_STATUSES = [
   'OBSOLETO',
 ] as const;
 export type ProcessDocStatus = (typeof PROCESS_DOC_STATUSES)[number];
+
+// Módulo de Qualidade — Ouvidoria (Manifestações de Pacientes)
+export const OMBUDSMAN_STAGES = [
+  'REGISTRADA',
+  'ENCAMINHADA_SETOR',
+  'EM_ACAO',
+  'AGUARDANDO_CONTATO_PACIENTE',
+  'CONCLUIDA',
+] as const;
+export type OmbudsmanStage = (typeof OMBUDSMAN_STAGES)[number];
+
+export const OMBUDSMAN_TYPES = [
+  'RECLAMACAO',
+  'ELOGIO',
+  'SUGESTAO',
+  'DENUNCIA',
+  'SOLICITACAO',
+] as const;
+export type OmbudsmanType = (typeof OMBUDSMAN_TYPES)[number];
+
+export const OMBUDSMAN_CHANNELS = [
+  'PRESENCIAL',
+  'TELEFONE',
+  'WHATSAPP',
+  'EMAIL',
+  'URNA_PESQUISA',
+  'REDES_SOCIAIS',
+  'SITE',
+] as const;
+export type OmbudsmanChannel = (typeof OMBUDSMAN_CHANNELS)[number];
+
+export const OMBUDSMAN_ACTION_TYPES = [
+  'CORRETIVA',
+  'PREVENTIVA',
+  'TREINAMENTO',
+  'RECONHECIMENTO',
+  'MELHORIA_PROCESSO',
+  'OUTRA',
+] as const;
+export type OmbudsmanActionType = (typeof OMBUDSMAN_ACTION_TYPES)[number];
+
+export const OMBUDSMAN_CONTACT_CHANNELS = [
+  'TELEFONE',
+  'WHATSAPP',
+  'EMAIL',
+  'PRESENCIAL',
+  'CARTA',
+] as const;
+export type OmbudsmanContactChannel = (typeof OMBUDSMAN_CONTACT_CHANNELS)[number];
+
+export const OMBUDSMAN_CONTACT_STATUSES = [
+  'REALIZADO_SUCESSO',
+  'SEM_ATENDIMENTO',
+  'RECADO_TERCEIROS',
+  'NAO_DESEJOU_RETORNO',
+] as const;
+export type OmbudsmanContactStatus = (typeof OMBUDSMAN_CONTACT_STATUSES)[number];
+
+export const OMBUDSMAN_SATISFACTIONS = [
+  'SATISFEITO',
+  'PARCIALMENTE_SATISFEITO',
+  'INSATISFEITO',
+  'NAO_INFORMADO',
+] as const;
+export type OmbudsmanSatisfaction = (typeof OMBUDSMAN_SATISFACTIONS)[number];
+
+// Módulo de Planejamento Estratégico (SWOT + BSC + Planos de Ação)
+export const STRATEGIC_PLAN_STATUSES = [
+  'EM_ELABORACAO',
+  'ATIVO',
+  'EM_REVISAO',
+  'CONCLUIDO',
+  'ARQUIVADO',
+] as const;
+export type StrategicPlanStatus = (typeof STRATEGIC_PLAN_STATUSES)[number];
+
+export const SWOT_QUADRANTS = [
+  'STRENGTH',
+  'WEAKNESS',
+  'OPPORTUNITY',
+  'THREAT',
+] as const;
+export type SwotQuadrant = (typeof SWOT_QUADRANTS)[number];
+
+export const BSC_PERSPECTIVES = [
+  'FINANCEIRA',
+  'CLIENTES',
+  'PROCESSOS_INTERNOS',
+  'APRENDIZADO_CRESCIMENTO',
+] as const;
+export type BscPerspective = (typeof BSC_PERSPECTIVES)[number];
+
+export const STRATEGIC_OBJECTIVE_STATUSES = [
+  'NAO_INICIADO',
+  'EM_ANDAMENTO',
+  'EM_RISCO',
+  'CONCLUIDO',
+  'CANCELADO',
+] as const;
+export type StrategicObjectiveStatus = (typeof STRATEGIC_OBJECTIVE_STATUSES)[number];
+
+export const STRATEGIC_ACTION_STATUSES = [
+  'PENDENTE',
+  'EM_ANDAMENTO',
+  'CONCLUIDA',
+  'ATRASADA',
+  'CANCELADA',
+] as const;
+export type StrategicActionStatus = (typeof STRATEGIC_ACTION_STATUSES)[number];
+
+export const STRATEGIC_ACTION_ORIGINS = [
+  'PLANEJAMENTO_ESTRATEGICO',
+  'MELHORIA_CONTINUA',
+  'AUDITORIA',
+  'PROJETO_SETORIAL',
+  'REUNIAO_DIRETORIA',
+  'OUTRO',
+] as const;
+export type StrategicActionOrigin = (typeof STRATEGIC_ACTION_ORIGINS)[number];
+
+export const STRATEGIC_ACTION_EVENT_TYPES = [
+  'CRIACAO',
+  'CHECKIN',
+  'STATUS_ALTERADO',
+  'PROGRESSO_ALTERADO',
+  'EDICAO',
+] as const;
+export type StrategicActionEventType = (typeof STRATEGIC_ACTION_EVENT_TYPES)[number];

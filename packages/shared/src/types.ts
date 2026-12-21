@@ -1,6 +1,7 @@
 import {
   ActivityRiskCategory,
   ActivityRiskStatus,
+  BscPerspective,
   CategoryScope,
   CommentEventType,
   DemandPriority,
@@ -15,12 +16,25 @@ import {
   NcRiskLevel,
   NcRootCauseMethod,
   NcStage,
+  OmbudsmanActionType,
+  OmbudsmanChannel,
+  OmbudsmanContactChannel,
+  OmbudsmanContactStatus,
+  OmbudsmanSatisfaction,
+  OmbudsmanStage,
+  OmbudsmanType,
   OriginChannel,
   OriginSurface,
   ProcessActivityStatus,
   ProcessDocStatus,
   ProcessDocType,
   ProcessStatus,
+  StrategicActionEventType,
+  StrategicActionOrigin,
+  StrategicActionStatus,
+  StrategicObjectiveStatus,
+  StrategicPlanStatus,
+  SwotQuadrant,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -341,6 +355,26 @@ export interface NotificationDto {
   createdAt: string;
 }
 
+export interface PendingQualityAlertItemDto {
+  kind: 'RNC' | 'OMBUDSMAN';
+  id: string;
+  code: string;
+  title: string;
+  stage: string;
+  stageLabel: string;
+  departmentName: string | null;
+  dueDate: string | null;
+  linkUrl: string;
+  createdAt: string;
+}
+
+export interface PendingNotificationsSummaryDto {
+  totalPending: number;
+  pendingRncCount: number;
+  pendingOmbudsmanCount: number;
+  items: PendingQualityAlertItemDto[];
+}
+
 export interface RetentionPolicyDto {
   id: string;
   entityScope: string;
@@ -604,12 +638,18 @@ export interface ProcessIndicatorDto {
 
 export interface ProcessDocumentDto {
   id: string;
-  processId: string;
+  processId: string | null;
+  processCode?: string | null;
+  processName?: string | null;
+  departmentId: string | null;
+  departmentName?: string | null;
+  appliesToAllDepartments: boolean;
   docType: ProcessDocType;
   docCode: string | null;
   title: string;
   version: string;
   status: ProcessDocStatus;
+  reviewCycleMonths: number | null;
   reviewDueDate: string | null;
   notes: string | null;
   originalName: string;
@@ -629,5 +669,232 @@ export interface QualityProcessDetailDto extends QualityProcessSummaryDto {
   risks: ActivityRiskDto[];
   indicators: ProcessIndicatorDto[];
   documents: ProcessDocumentDto[];
+}
+
+// ============================================================================
+// MÓDULO DE QUALIDADE — OUVIDORIA (MANIFESTAÇÕES DE PACIENTES)
+// ============================================================================
+export interface OmbudsmanActionDto {
+  id: string;
+  ombudsmanId: string;
+  actionType: OmbudsmanActionType;
+  title: string;
+  description: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  dueDate: string | null;
+  status: NcActionStatus;
+  completionNotes: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OmbudsmanContactDto {
+  id: string;
+  ombudsmanId: string;
+  contactChannel: OmbudsmanContactChannel;
+  contactStatus: OmbudsmanContactStatus;
+  contactedAt: string;
+  summary: string;
+  patientSatisfaction: OmbudsmanSatisfaction;
+  contactedById: string | null;
+  contactedByName: string | null;
+  createdAt: string;
+}
+
+export interface OmbudsmanTimelineDto {
+  id: string;
+  actorLabel: string;
+  action: string;
+  fromStage: OmbudsmanStage | null;
+  toStage: OmbudsmanStage | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface OmbudsmanSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  manifestationType: OmbudsmanType;
+  channel: OmbudsmanChannel;
+  priority: DemandPriority;
+  stage: OmbudsmanStage;
+  patientName: string;
+  patientPhone: string | null;
+  patientEmail: string | null;
+  patientRecordCode: string | null;
+  isAnonymous: boolean;
+  processId: string | null;
+  processCode: string | null;
+  processName: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  occurrenceDate: string | null;
+  responseDueDate: string | null;
+  actionsCount: number;
+  actionsCompletedCount: number;
+  contactsCount: number;
+  hasSuccessfulContact: boolean;
+  patientSatisfaction: OmbudsmanSatisfaction | null;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OmbudsmanDetailDto extends OmbudsmanSummaryDto {
+  description: string;
+  forwardingNotes: string | null;
+  forwardedAt: string | null;
+  sectorAnalysis: string | null;
+  sectorAnalyzedAt: string | null;
+  closingNotes: string | null;
+  createdByName: string | null;
+  closedByName: string | null;
+  isQualityMember: boolean;
+  actions: OmbudsmanActionDto[];
+  contacts: OmbudsmanContactDto[];
+  timeline: OmbudsmanTimelineDto[];
+}
+
+// ============================================================================
+// MÓDULO DE PLANEJAMENTO ESTRATÉGICO (PARTICIPANTES, SWOT, OBJETIVOS BSC, AÇÕES)
+// ============================================================================
+export interface StrategicParticipantDto {
+  id: string;
+  planId: string;
+  userId: string | null;
+  name: string;
+  roleInPlan: string;
+  departmentId: string | null;
+  departmentName: string | null;
+  email: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface StrategicSwotItemDto {
+  id: string;
+  planId: string;
+  quadrant: SwotQuadrant;
+  title: string;
+  description: string | null;
+  impactLevel: NcRiskLevel;
+  departmentId: string | null;
+  departmentName: string | null;
+  createdAt: string;
+}
+
+export interface StrategicActionFieldChangeDto {
+  field: string;
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface StrategicActionUpdateDto {
+  id: string;
+  actionId: string;
+  eventType: StrategicActionEventType;
+  updateText: string;
+  previousStatus: StrategicActionStatus | null;
+  newStatus: StrategicActionStatus | null;
+  previousProgress: number | null;
+  newProgress: number | null;
+  changes: StrategicActionFieldChangeDto[];
+  createdById: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface StrategicActionPlanDto {
+  id: string;
+  code: string | null;
+  planId: string | null;
+  planCode?: string | null;
+  planTitle?: string | null;
+  objectiveId: string | null;
+  objectiveCode?: string | null;
+  objectiveTitle?: string | null;
+  bscPerspective?: BscPerspective | null;
+  originType: StrategicActionOrigin;
+  priority: DemandPriority;
+  whereLocation: string | null;
+  title: string;
+  howMethod: string | null;
+  whyReason: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  startDate: string | null;
+  dueDate: string | null;
+  estimatedCost: string | null;
+  progressPercent: number;
+  status: StrategicActionStatus;
+  evidenceNotes: string | null;
+  completedAt: string | null;
+  updatesCount?: number;
+  lastUpdateAt?: string | null;
+  updates?: StrategicActionUpdateDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StrategicObjectiveDto {
+  id: string;
+  planId: string;
+  code: string | null;
+  bscPerspective: BscPerspective;
+  title: string;
+  description: string | null;
+  indicatorName: string | null;
+  targetDescription: string | null;
+  ownerUserId: string | null;
+  ownerUserName: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  dueDate: string | null;
+  progressPercent: number;
+  status: StrategicObjectiveStatus;
+  actionsCount: number;
+  actionsCompletedCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StrategicPlanSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  cycleLabel: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: StrategicPlanStatus;
+  sponsorUserId: string | null;
+  sponsorUserName: string | null;
+  participantsCount: number;
+  swotCount: number;
+  objectivesCount: number;
+  actionsCount: number;
+  actionsCompletedCount: number;
+  overallProgress: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StrategicPlanDetailDto extends StrategicPlanSummaryDto {
+  mission: string | null;
+  vision: string | null;
+  valuesText: string | null;
+  description: string | null;
+  createdByName: string | null;
+  participants: StrategicParticipantDto[];
+  swotItems: StrategicSwotItemDto[];
+  objectives: StrategicObjectiveDto[];
+  actionPlans: StrategicActionPlanDto[];
 }
 

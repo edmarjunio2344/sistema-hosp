@@ -470,8 +470,16 @@ export class ProcessMappingService {
         [id],
       ),
       this.db.query<any>(
-        `SELECT doc.*, u.name AS uploaded_by_name
+        `SELECT doc.*,
+                p.code AS process_code,
+                p.name AS process_name,
+                COALESCE(d.name, pd.name) AS department_name,
+                COALESCE(doc.department_id, p.department_id) AS resolved_department_id,
+                u.name AS uploaded_by_name
          FROM quality_process_documents doc
+         LEFT JOIN quality_processes p ON p.id = doc.process_id
+         LEFT JOIN departments d ON d.id = doc.department_id
+         LEFT JOIN departments pd ON pd.id = p.department_id
          LEFT JOIN users u ON u.id = doc.uploaded_by_id
          WHERE doc.process_id = $1
          ORDER BY doc.created_at DESC`,
@@ -525,12 +533,21 @@ export class ProcessMappingService {
 
     const documents: ProcessDocumentDto[] = docRes.rows.map((doc) => ({
       id: doc.id,
-      processId: doc.process_id,
+      processId: doc.process_id || null,
+      processCode: doc.process_code || null,
+      processName: doc.process_name || null,
+      departmentId: doc.resolved_department_id || doc.department_id || null,
+      departmentName: doc.department_name || null,
+      appliesToAllDepartments: Boolean(doc.applies_to_all_departments),
       docType: doc.doc_type as ProcessDocType,
       docCode: doc.doc_code || null,
       title: doc.title,
       version: doc.version || '1.0',
       status: doc.status as ProcessDocStatus,
+      reviewCycleMonths:
+        doc.review_cycle_months !== null && doc.review_cycle_months !== undefined
+          ? Number(doc.review_cycle_months)
+          : null,
       reviewDueDate: doc.review_due_date ? new Date(doc.review_due_date).toISOString() : null,
       notes: doc.notes || null,
       originalName: doc.original_name,
@@ -1648,7 +1665,7 @@ export class ProcessMappingService {
     body: any,
     user: AuthenticatedUser,
   ): Promise<QualityProcessDetailDto> {
-    await this.getById(processId);
+    const proc = await this.getById(processId);
     if (!file || !file.buffer || file.size === 0) {
       throw new BadRequestException('Selecione um arquivo válido para upload.');
     }
@@ -1689,19 +1706,32 @@ export class ProcessMappingService {
 
     await this.storageService.putObject(storageKey, file.buffer, mimeType);
 
+    const appliesToAllDepartments =
+      body?.appliesToAllDepartments === true ||
+      body?.appliesToAllDepartments === 'true';
+    const reviewCycleMonths =
+      body?.reviewCycleMonths !== undefined &&
+      body?.reviewCycleMonths !== '' &&
+      body?.reviewCycleMonths !== null
+        ? Math.max(1, Math.min(120, Math.round(Number(body.reviewCycleMonths))))
+        : null;
+
     await this.db.transaction(async (tx) => {
       const res = await tx.query<{ id: string }>(
         `INSERT INTO quality_process_documents
-           (process_id, doc_type, doc_code, title, version, status, review_due_date, notes, original_name, mime_type, size_bytes, storage_key, sha256_hash, uploaded_by_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           (process_id, department_id, applies_to_all_departments, doc_type, doc_code, title, version, status, review_cycle_months, review_due_date, notes, original_name, mime_type, size_bytes, storage_key, sha256_hash, uploaded_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          RETURNING id`,
         [
           processId,
+          proc.departmentId,
+          appliesToAllDepartments,
           docType,
           docCode,
           title.slice(0, 250),
           version,
           status,
+          reviewCycleMonths,
           reviewDueDate,
           body?.notes ? String(body.notes).trim() : null,
           originalName,

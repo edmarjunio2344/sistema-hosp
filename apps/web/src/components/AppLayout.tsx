@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Bell,
+  BellRing,
   Check,
   ChevronRight,
   Copy,
@@ -9,13 +10,19 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  MessageSquareHeart,
   Moon,
   Puzzle,
+  ShieldAlert,
   ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
-import { NotificationDto, ROLE_LABELS } from '@rdt/shared';
+import {
+  NotificationDto,
+  PendingNotificationsSummaryDto,
+  ROLE_LABELS,
+} from '@rdt/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { apiFetch } from '../lib/api';
@@ -27,6 +34,13 @@ import {
   isNavItemActive,
   ModuleSectionConfig,
 } from '../config/navigation';
+
+const EMPTY_PENDING: PendingNotificationsSummaryDto = {
+  totalPending: 0,
+  pendingRncCount: 0,
+  pendingOmbudsmanCount: 0,
+  items: [],
+};
 
 const SECTION_ACCENTS: Record<
   ModuleSectionConfig['accent'],
@@ -44,6 +58,14 @@ const SECTION_ACCENTS: Record<
       'bg-emerald-50/95 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 shadow-[inset_3px_0_0_#10b981]',
     crumbBadge:
       'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+  },
+  violet: {
+    dot: 'bg-violet-500',
+    headerText: 'text-violet-700 dark:text-violet-300',
+    activeLink:
+      'bg-violet-50/95 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 shadow-[inset_3px_0_0_#7c3aed]',
+    crumbBadge:
+      'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70',
   },
   indigo: {
     dot: 'bg-indigo-500',
@@ -72,6 +94,15 @@ export const AppLayout: React.FC = () => {
   const [extModalOpen, setExtModalOpen] = useState(false);
   const [extCopied, setExtCopied] = useState(false);
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const [pendingSummary, setPendingSummary] =
+    useState<PendingNotificationsSummaryDto>(EMPTY_PENDING);
+  const [browserNotifPermission, setBrowserNotifPermission] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'unsupported',
+  );
+
+  const seenPendingIdsRef = useRef<Set<string> | null>(null);
 
   const triggerExtensionDownload = () => {
     const a = document.createElement('a');
@@ -87,11 +118,56 @@ export const AppLayout: React.FC = () => {
     setExtModalOpen(true);
   };
 
+  const requestBrowserNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    try {
+      const perm = await Notification.requestPermission();
+      setBrowserNotifPermission(perm);
+    } catch {
+      // ignora
+    }
+  };
+
   const loadNotifications = useCallback(async () => {
     if (!user) return;
     try {
-      const list = await apiFetch<NotificationDto[]>('/notifications');
-      setNotifications(list);
+      const [listRes, pendingRes] = await Promise.allSettled([
+        apiFetch<NotificationDto[]>('/notifications'),
+        apiFetch<PendingNotificationsSummaryDto>('/notifications/pending-summary'),
+      ]);
+
+      if (listRes.status === 'fulfilled') {
+        setNotifications(listRes.value || []);
+      }
+
+      if (pendingRes.status === 'fulfilled' && pendingRes.value) {
+        const nextPending = pendingRes.value;
+        setPendingSummary(nextPending);
+
+        // Dispara alerta nativo do navegador caso apareça nova RNC ou Ouvidoria pendente
+        const currentIds = new Set(nextPending.items.map((i) => `${i.kind}:${i.id}`));
+        if (seenPendingIdsRef.current !== null) {
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted'
+          ) {
+            for (const item of nextPending.items) {
+              const key = `${item.kind}:${item.id}`;
+              if (!seenPendingIdsRef.current.has(key)) {
+                const title =
+                  item.kind === 'OMBUDSMAN'
+                    ? `Nova Ouvidoria pendente (${item.code})`
+                    : `Nova Não Conformidade pendente (${item.code})`;
+                new Notification(title, {
+                  body: `${item.title} — ${item.stageLabel}`,
+                });
+              }
+            }
+          }
+        }
+        seenPendingIdsRef.current = currentIds;
+      }
     } catch {
       // ignora erro transitório
     }
@@ -99,15 +175,24 @@ export const AppLayout: React.FC = () => {
 
   useEffect(() => {
     loadNotifications();
-    const timer = setInterval(loadNotifications, 60_000);
+    const timer = setInterval(loadNotifications, 30_000);
     return () => clearInterval(timer);
-  }, [loadNotifications]);
+  }, [loadNotifications, location.pathname]);
 
   if (!user) return null;
 
   const unreadCount = notifications.filter((n) => !n.readAt).length;
+  const activeAlertCount = unreadCount + pendingSummary.totalPending;
+  const hasActivePending = pendingSummary.totalPending > 0;
+
   const moduleSections = getVisibleModuleSections(user.role);
   const activeContext = findActiveSectionAndItem(location.pathname, user.role);
+
+  const getNavBadgeCount = (itemTo: string): number => {
+    if (itemTo === '/quality') return pendingSummary.pendingRncCount;
+    if (itemTo === '/quality/ombudsman') return pendingSummary.pendingOmbudsmanCount;
+    return 0;
+  };
 
   const initials = user.name
     .split(' ')
@@ -175,6 +260,7 @@ export const AppLayout: React.FC = () => {
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const active = isNavItemActive(location.pathname, item.to);
+                  const badgeCount = getNavBadgeCount(item.to);
                   return (
                     <NavLink
                       key={item.to}
@@ -188,7 +274,19 @@ export const AppLayout: React.FC = () => {
                       }
                     >
                       <Icon className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-105" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate flex-1">{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span
+                          className={`shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center text-white shadow-sm ${
+                            item.to === '/quality/ombudsman'
+                              ? 'bg-rose-500'
+                              : 'bg-amber-500'
+                          }`}
+                          title={`${badgeCount} pendência(s) ativa(s)`}
+                        >
+                          {badgeCount}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -304,42 +402,120 @@ export const AppLayout: React.FC = () => {
               </span>
             )}
 
-            {/* Central de Notificações */}
+            {/* Central de Notificações (com indicador persistente para pendências de RNC & Ouvidoria) */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen(!notifOpen)}
                 aria-label="Notificações"
-                className="relative p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700"
+                className={`relative p-2 rounded-xl border transition-all ${
+                  hasActivePending
+                    ? 'border-rose-300 dark:border-rose-700 bg-rose-50/90 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 hover:bg-rose-100/80'
+                    : 'border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700'
+                }`}
               >
-                <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-slate-950">
-                    {unreadCount}
+                {hasActivePending ? (
+                  <BellRing className="w-4 h-4" />
+                ) : (
+                  <Bell className="w-4 h-4" />
+                )}
+                {activeAlertCount > 0 && (
+                  <span
+                    className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-slate-950 ${
+                      hasActivePending ? 'bg-rose-600' : 'bg-indigo-600'
+                    }`}
+                  >
+                    {activeAlertCount > 99 ? '99+' : activeAlertCount}
                   </span>
+                )}
+                {hasActivePending && (
+                  <span className="pointer-events-none absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-rose-500 opacity-50 animate-ping" />
                 )}
               </button>
 
               {notifOpen && (
-                <div className="animate-modal-enter absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-2xl z-40 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-xs font-bold">Notificações ({unreadCount})</span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await apiFetch('/notifications/read-all', {
-                          method: 'POST',
-                          body: JSON.stringify({}),
-                        });
-                        await loadNotifications();
-                      }}
-                      className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
-                    >
-                      Marcar lidas
-                    </button>
+                <div className="animate-modal-enter absolute right-0 mt-2 w-[min(24rem,calc(100vw-2rem))] rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-2xl z-40 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">
+                      Notificações ({activeAlertCount})
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {browserNotifPermission === 'default' && (
+                        <button
+                          type="button"
+                          onClick={requestBrowserNotifications}
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                        >
+                          Ativar alerta desktop
+                        </button>
+                      )}
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await apiFetch('/notifications/read-all', {
+                              method: 'POST',
+                              body: JSON.stringify({}),
+                            });
+                            await loadNotifications();
+                          }}
+                          className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          Marcar lidas
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {notifications.length === 0 ? (
+
+                  <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {/* Seção Fixa: Pendências Ativas de RNC e Ouvidoria */}
+                    {hasActivePending && (
+                      <div className="bg-rose-50/45 dark:bg-rose-950/20">
+                        <div className="px-4 py-2 border-b border-rose-200/60 dark:border-rose-900/50 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                          <span>Pendências Ativas (RNC & Ouvidoria)</span>
+                          <span>{pendingSummary.totalPending}</span>
+                        </div>
+                        <div className="divide-y divide-rose-100/80 dark:divide-rose-950/50">
+                          {pendingSummary.items.slice(0, 12).map((p) => (
+                            <Link
+                              key={`${p.kind}-${p.id}`}
+                              to={p.linkUrl}
+                              onClick={() => setNotifOpen(false)}
+                              className="block px-4 py-2.5 text-xs hover:bg-rose-50/80 dark:hover:bg-rose-950/40"
+                            >
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                    p.kind === 'OMBUDSMAN'
+                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {p.kind === 'OMBUDSMAN' ? 'Ouvidoria' : 'RNC'}
+                                </span>
+                                <span className="font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                                  {p.code}
+                                </span>
+                                <span className="text-[10px] text-slate-500 truncate">
+                                  • {p.stageLabel}
+                                </span>
+                              </div>
+                              <div className="font-semibold text-slate-900 dark:text-white line-clamp-1">
+                                {p.title}
+                              </div>
+                              {p.departmentName && (
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  Setor: {p.departmentName}
+                                </div>
+                              )}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Histórico de Notificações */}
+                    {notifications.length === 0 && !hasActivePending ? (
                       <div className="p-5 text-center text-xs text-slate-400">
                         Tudo em dia por aqui.
                       </div>
@@ -394,6 +570,55 @@ export const AppLayout: React.FC = () => {
           </div>
         </header>
 
+        {/* Barra de Notificação Ativa Persistente (enquanto houver RNC ou Ouvidoria pendente) */}
+        {hasActivePending && (
+          <div className="px-4 sm:px-6 lg:px-8 py-2 bg-gradient-to-r from-rose-50 via-amber-50/90 to-rose-50 dark:from-rose-950/60 dark:via-amber-950/40 dark:to-rose-950/60 border-b border-rose-200/80 dark:border-rose-900/70">
+            <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-rose-900 dark:text-rose-200">
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600" />
+                </span>
+                <span className="font-bold">Pendências ativas da Qualidade:</span>
+
+                {pendingSummary.pendingOmbudsmanCount > 0 && (
+                  <Link
+                    to="/quality/ombudsman"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shadow-sm"
+                  >
+                    <MessageSquareHeart className="w-3 h-3" />
+                    {pendingSummary.pendingOmbudsmanCount}{' '}
+                    {pendingSummary.pendingOmbudsmanCount === 1
+                      ? 'Ouvidoria pendente'
+                      : 'Ouvidorias pendentes'}
+                  </Link>
+                )}
+
+                {pendingSummary.pendingRncCount > 0 && (
+                  <Link
+                    to="/quality"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold shadow-sm"
+                  >
+                    <ShieldAlert className="w-3 h-3" />
+                    {pendingSummary.pendingRncCount}{' '}
+                    {pendingSummary.pendingRncCount === 1
+                      ? 'Não Conformidade (RNC) pendente'
+                      : 'Não Conformidades (RNC) pendentes'}
+                  </Link>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline shrink-0"
+              >
+                Ver detalhes ({pendingSummary.totalPending})
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Menu Mobile / Tablet Modular */}
         {mobileOpen && (
           <div className="animate-modal-enter lg:hidden border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl px-4 py-3 space-y-3">
@@ -429,6 +654,7 @@ export const AppLayout: React.FC = () => {
                   {section.items.map((item) => {
                     const Icon = item.icon;
                     const active = isNavItemActive(location.pathname, item.to);
+                    const badgeCount = getNavBadgeCount(item.to);
                     return (
                       <NavLink
                         key={item.to}
@@ -443,7 +669,18 @@ export const AppLayout: React.FC = () => {
                         }
                       >
                         <Icon className="w-4 h-4" />
-                        {item.label}
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {badgeCount > 0 && (
+                          <span
+                            className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center text-white ${
+                              item.to === '/quality/ombudsman'
+                                ? 'bg-rose-500'
+                                : 'bg-amber-500'
+                            }`}
+                          >
+                            {badgeCount}
+                          </span>
+                        )}
                       </NavLink>
                     );
                   })}

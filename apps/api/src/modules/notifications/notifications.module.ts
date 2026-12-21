@@ -14,12 +14,21 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import nodemailer from 'nodemailer';
-import { NotificationDto } from '@rdt/shared';
+import {
+  NC_STAGE_LABELS,
+  NcStage,
+  NotificationDto,
+  OMBUDSMAN_STAGE_LABELS,
+  OmbudsmanStage,
+  PendingNotificationsSummaryDto,
+  PendingQualityAlertItemDto,
+} from '@rdt/shared';
 import { DatabaseService } from '../../database/database.service';
 import {
   AllowAuditorPost,
   AuthenticatedUser,
   CurrentUser,
+  getAllowedDepartmentIds,
   Roles,
 } from '../../common/decorators';
 
@@ -169,7 +178,180 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // Varredura de prazos também para Não Conformidades (RNC) pendentes
+    try {
+      const rncRes = await this.db.query<any>(
+        `SELECT id, code, title, response_due_date, responsible_user_id
+         FROM quality_records
+         WHERE stage <> 'ENCERRADA'
+           AND response_due_date IS NOT NULL
+           AND response_due_date <= clock_timestamp() + interval '48 hours'`,
+      );
+      for (const r of rncRes.rows) {
+        if (!r.responsible_user_id) continue;
+        const isOverdue = new Date(r.response_due_date).getTime() < nowMs;
+        const type = isOverdue ? 'OVERDUE' : 'DUE_SOON';
+        const created = await this.notifyUser({
+          userId: r.responsible_user_id,
+          type,
+          title: isOverdue ? `RNC vencida: ${r.code}` : `RNC com prazo próximo: ${r.code}`,
+          body: `A Não Conformidade "${r.title}" (${r.code}) requer atenção.`,
+          linkUrl: `/quality/${r.id}`,
+          dedupeKey: `RNC:${type}:${r.id}:${r.responsible_user_id}:${todayKey}`,
+          sendEmail: true,
+        });
+        if (created) {
+          if (isOverdue) overdueCreated++;
+          else dueSoonCreated++;
+        }
+      }
+    } catch {
+      // ignora caso tabela ainda não exista em testes antigos
+    }
+
+    // Varredura de prazos para Ouvidoria pendente
+    try {
+      const ombRes = await this.db.query<any>(
+        `SELECT id, code, title, response_due_date, responsible_user_id
+         FROM quality_ombudsman_records
+         WHERE stage <> 'CONCLUIDA'
+           AND response_due_date IS NOT NULL
+           AND response_due_date <= clock_timestamp() + interval '48 hours'`,
+      );
+      for (const o of ombRes.rows) {
+        if (!o.responsible_user_id) continue;
+        const isOverdue = new Date(o.response_due_date).getTime() < nowMs;
+        const type = isOverdue ? 'OVERDUE' : 'DUE_SOON';
+        const created = await this.notifyUser({
+          userId: o.responsible_user_id,
+          type,
+          title: isOverdue
+            ? `Ouvidoria vencida: ${o.code}`
+            : `Ouvidoria com prazo próximo: ${o.code}`,
+          body: `A manifestação da Ouvidoria "${o.title}" (${o.code}) está pendente.`,
+          linkUrl: `/quality/ombudsman/${o.id}`,
+          dedupeKey: `OUV:${type}:${o.id}:${o.responsible_user_id}:${todayKey}`,
+          sendEmail: true,
+        });
+        if (created) {
+          if (isOverdue) overdueCreated++;
+          else dueSoonCreated++;
+        }
+      }
+    } catch {
+      // ignora caso tabela ainda não exista
+    }
+
     return { dueSoonCreated, overdueCreated };
+  }
+
+  async getPendingSummaryForUser(
+    user: AuthenticatedUser,
+  ): Promise<PendingNotificationsSummaryDto> {
+    const allowedDepts = getAllowedDepartmentIds(user);
+    const qDeptRes = await this.db.query<{ id: string }>(
+      `SELECT id FROM departments WHERE code = 'QUA' OR LOWER(name) = 'qualidade' LIMIT 1`,
+    );
+    const qDeptId = qDeptRes.rows[0]?.id || null;
+    const isQuality =
+      user.role === 'ADMIN' || (Boolean(qDeptId) && allowedDepts.includes(qDeptId!));
+
+    const items: PendingQualityAlertItemDto[] = [];
+    let pendingRncCount = 0;
+    let pendingOmbudsmanCount = 0;
+
+    // 1. Não Conformidades (RNC) pendentes
+    try {
+      let rncSql = `
+        SELECT qr.id, qr.code, qr.title, qr.stage, qr.response_due_date, qr.created_at,
+               d.name AS department_name
+        FROM quality_records qr
+        LEFT JOIN departments d ON d.id = qr.target_department_id
+        WHERE qr.stage <> 'ENCERRADA'
+      `;
+      const rncParams: unknown[] = [];
+      if (!isQuality && user.role !== 'AUDITOR') {
+        rncParams.push(user.id);
+        const uIdx = rncParams.length;
+        if (allowedDepts.length > 0) {
+          rncParams.push(allowedDepts);
+          rncSql += ` AND (qr.responsible_user_id = $${uIdx} OR qr.target_department_id = ANY($${rncParams.length}::uuid[]))`;
+        } else {
+          rncSql += ` AND qr.responsible_user_id = $${uIdx}`;
+        }
+      }
+      rncSql += ' ORDER BY qr.created_at DESC LIMIT 30';
+      const rncRes = await this.db.query<any>(rncSql, rncParams);
+      pendingRncCount = rncRes.rows.length;
+      for (const r of rncRes.rows) {
+        items.push({
+          kind: 'RNC',
+          id: r.id,
+          code: r.code,
+          title: r.title,
+          stage: r.stage,
+          stageLabel: NC_STAGE_LABELS[r.stage as NcStage] || r.stage,
+          departmentName: r.department_name || null,
+          dueDate: r.response_due_date ? new Date(r.response_due_date).toISOString() : null,
+          linkUrl: `/quality/${r.id}`,
+          createdAt: new Date(r.created_at).toISOString(),
+        });
+      }
+    } catch {
+      // ignora se migração 005 não aplicada
+    }
+
+    // 2. Manifestações da Ouvidoria pendentes
+    try {
+      let ombSql = `
+        SELECT o.id, o.code, o.title, o.stage, o.response_due_date, o.created_at,
+               d.name AS department_name
+        FROM quality_ombudsman_records o
+        LEFT JOIN departments d ON d.id = o.department_id
+        WHERE o.stage <> 'CONCLUIDA'
+      `;
+      const ombParams: unknown[] = [];
+      if (!isQuality && user.role !== 'AUDITOR') {
+        ombParams.push(user.id);
+        const uIdx = ombParams.length;
+        if (allowedDepts.length > 0) {
+          ombParams.push(allowedDepts);
+          ombSql += ` AND (o.responsible_user_id = $${uIdx} OR o.department_id = ANY($${ombParams.length}::uuid[]))`;
+        } else {
+          ombSql += ` AND o.responsible_user_id = $${uIdx}`;
+        }
+      }
+      ombSql += ' ORDER BY o.created_at DESC LIMIT 30';
+      const ombRes = await this.db.query<any>(ombSql, ombParams);
+      pendingOmbudsmanCount = ombRes.rows.length;
+      for (const o of ombRes.rows) {
+        items.push({
+          kind: 'OMBUDSMAN',
+          id: o.id,
+          code: o.code,
+          title: o.title,
+          stage: o.stage,
+          stageLabel: OMBUDSMAN_STAGE_LABELS[o.stage as OmbudsmanStage] || o.stage,
+          departmentName: o.department_name || null,
+          dueDate: o.response_due_date ? new Date(o.response_due_date).toISOString() : null,
+          linkUrl: `/quality/ombudsman/${o.id}`,
+          createdAt: new Date(o.created_at).toISOString(),
+        });
+      }
+    } catch {
+      // ignora se migração 011 não aplicada
+    }
+
+    items.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    return {
+      totalPending: pendingRncCount + pendingOmbudsmanCount,
+      pendingRncCount,
+      pendingOmbudsmanCount,
+      items,
+    };
   }
 
   async listForUser(userId: string): Promise<NotificationDto[]> {
@@ -222,6 +404,14 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Lista notificações do usuário logado (Painel e Extensão)' })
   list(@CurrentUser() user: AuthenticatedUser) {
     return this.notificationsService.listForUser(user.id);
+  }
+
+  @Get('pending-summary')
+  @ApiOperation({
+    summary: 'Retorna pendências ativas de RNC e Ouvidoria para manter notificação ativa no sistema',
+  })
+  pendingSummary(@CurrentUser() user: AuthenticatedUser) {
+    return this.notificationsService.getPendingSummaryForUser(user);
   }
 
   @Patch(':id/read')
