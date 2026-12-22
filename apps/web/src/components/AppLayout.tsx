@@ -67,6 +67,14 @@ const SECTION_ACCENTS: Record<
     crumbBadge:
       'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70',
   },
+  amber: {
+    dot: 'bg-amber-500',
+    headerText: 'text-amber-700 dark:text-amber-300',
+    activeLink:
+      'bg-amber-50/95 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 shadow-[inset_3px_0_0_#f59e0b]',
+    crumbBadge:
+      'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+  },
   indigo: {
     dot: 'bg-indigo-500',
     headerText: 'text-indigo-700 dark:text-indigo-300',

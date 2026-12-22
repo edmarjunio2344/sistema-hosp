@@ -1,4 +1,10 @@
 import {
+  AccreditationComplianceStatus,
+  AccreditationEvidenceEntityType,
+  AccreditationLogEventType,
+  AccreditationManualStatus,
+  AccreditationRequirementLevel,
+  AccreditationStandardType,
   ActivityRiskCategory,
   ActivityRiskStatus,
   BscPerspective,
@@ -8,6 +14,9 @@ import {
   FlowchartNodeType,
   IndicatorFrequency,
   IndicatorPolarity,
+  MeetingLinkEntityType,
+  MeetingMinuteStatus,
+  MeetingMinuteType,
   NcActionStatus,
   NcClassification,
   NcEffectivenessResult,
@@ -327,4 +336,94 @@ export const STRATEGIC_ACTION_EVENT_LABELS: Record<StrategicActionEventType, str
   STATUS_ALTERADO: 'Mudança de Status',
   PROGRESSO_ALTERADO: 'Atualização de Progresso',
   EDICAO: 'Edição de Dados',
+};
+
+export const ACCREDITATION_STANDARD_LABELS: Record<AccreditationStandardType, string> = {
+  ONA: 'ONA (Organização Nacional de Acreditação)',
+  ISO_9001: 'ISO 9001 (Gestão da Qualidade)',
+  JCI: 'JCI (Joint Commission International)',
+  PALC: 'PALC (Acreditação de Laboratórios)',
+  QMENTUM: 'Qmentum International',
+  OUTRO: 'Outro Manual / Norma',
+};
+
+export const ACCREDITATION_MANUAL_STATUS_LABELS: Record<AccreditationManualStatus, string> = {
+  EM_PREPARACAO: 'Em Preparação',
+  EM_PRE_AUDITORIA: 'Em Pré-Auditoria',
+  ACREDITADO: 'Acreditado / Certificado',
+  ARQUIVADO: 'Arquivado',
+};
+
+export const ACCREDITATION_LEVEL_LABELS: Record<AccreditationRequirementLevel, string> = {
+  NIVEL_1: 'Nível 1 — Segurança / Estrutura',
+  NIVEL_2: 'Nível 2 — Gestão Integrada',
+  NIVEL_3: 'Nível 3 — Excelência em Gestão',
+  CORE: 'Requisito Core (Essencial)',
+  GERAL: 'Requisito Geral',
+};
+
+export const ACCREDITATION_COMPLIANCE_LABELS: Record<AccreditationComplianceStatus, string> = {
+  NAO_AVALIADO: 'Não Avaliado',
+  CONFORME: 'Conforme',
+  PARCIALMENTE_CONFORME: 'Parcialmente Conforme',
+  NAO_CONFORME: 'Não Conforme',
+  NAO_APLICAVEL: 'Não Aplicável',
+};
+
+export const ACCREDITATION_EVIDENCE_TYPE_LABELS: Record<AccreditationEvidenceEntityType, string> = {
+  PROCESS: 'Processo Mapeado',
+  DOCUMENT: 'Documento / POP / Manual',
+  INDICATOR: 'Indicador de Processo',
+  RNC: 'Não Conformidade (RNC)',
+  OMBUDSMAN: 'Ouvidoria',
+  STRATEGIC_PLAN: 'Planejamento Estratégico',
+  ACTION_PLAN: 'Plano de Ação',
+  TRAINING: 'Treinamento',
+  DEMAND: 'Informação / Registro',
+  MEETING_MINUTE: 'Ata de Reunião',
+  EXTERNAL_LINK: 'Evidência Externa / Referência',
+};
+
+export const MEETING_MINUTE_TYPE_LABELS: Record<MeetingMinuteType, string> = {
+  COMISSAO: 'Comissão / Comitê',
+  DIRETORIA: 'Reunião de Diretoria',
+  QUALIDADE: 'Reunião da Qualidade',
+  SETORIAL: 'Reunião Setorial',
+  PRE_AUDITORIA: 'Pré-Auditoria / Acreditação',
+  PLANEJAMENTO: 'Planejamento Estratégico',
+  OUTRA: 'Outra Reunião',
+};
+
+export const MEETING_MINUTE_STATUS_LABELS: Record<MeetingMinuteStatus, string> = {
+  RASCUNHO: 'Rascunho',
+  FINALIZADA: 'Finalizada',
+  APROVADA: 'Aprovada / Validada',
+  ARQUIVADA: 'Arquivada',
+};
+
+export const MEETING_LINK_TYPE_LABELS: Record<MeetingLinkEntityType, string> = {
+  ACCREDITATION_REQUIREMENT: 'Requisito de Acreditação',
+  STRATEGIC_PLAN: 'Planejamento Estratégico',
+  ACTION_PLAN: 'Plano de Ação',
+  RNC: 'Não Conformidade (RNC)',
+  PROCESS: 'Processo Mapeado',
+  OMBUDSMAN: 'Ouvidoria',
+  DOCUMENT: 'Documento / POP / Manual',
+  INDICATOR: 'Indicador de Processo',
+  TRAINING: 'Treinamento',
+  DEMAND: 'Informação / Registro',
+};
+
+export const ACCREDITATION_LOG_EVENT_LABELS: Record<AccreditationLogEventType, string> = {
+  MANUAL_CRIADO: 'Manual Criado',
+  MANUAL_EDITADO: 'Manual Editado',
+  SECAO_CRIADA: 'Seção Criada',
+  SECAO_EDITADA: 'Seção Editada',
+  SECAO_EXCLUIDA: 'Seção Excluída',
+  REQUISITO_CRIADO: 'Requisito Criado',
+  REQUISITO_EDITADO: 'Requisito Editado',
+  REQUISITO_EXCLUIDO: 'Requisito Excluído',
+  PRE_AUDITORIA_AVALIADA: 'Pré-Auditoria Avaliada',
+  EVIDENCIA_VINCULADA: 'Evidência Vinculada',
+  EVIDENCIA_REMOVIDA: 'Evidência Removida',
 };

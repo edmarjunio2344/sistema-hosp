@@ -1,4 +1,5 @@
 import {
+  Award,
   BarChart3,
   BookOpen,
   ClipboardList,
@@ -8,6 +9,7 @@ import {
   ListChecks,
   LucideIcon,
   MessageSquareHeart,
+  ScrollText,
   Search,
   Settings2,
   ShieldAlert,
@@ -16,7 +18,7 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@rdt/shared';
 
-export type ModuleSectionId = 'quality' | 'strategy' | 'information' | 'settings';
+export type ModuleSectionId = 'quality' | 'strategy' | 'accreditation' | 'information' | 'settings';
 
 export interface NavItemConfig {
   to: string;
@@ -32,7 +34,7 @@ export interface ModuleSectionConfig {
   shortTitle: string;
   subtitle: string;
   badge?: string;
-  accent: 'emerald' | 'violet' | 'indigo' | 'slate';
+  accent: 'emerald' | 'violet' | 'amber' | 'indigo' | 'slate';
   items: NavItemConfig[];
 }
 
@@ -90,6 +92,28 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
         label: 'Planos de Ação',
         description: 'Central 5W2H para criar, monitorar, registrar check-ins e acompanhar em Kanban',
         icon: ListChecks,
+      },
+    ],
+  },
+  {
+    id: 'accreditation',
+    title: 'Acreditação',
+    shortTitle: 'Acreditação',
+    subtitle: 'Manuais ONA e normas, requisitos por processo, pré-auditoria e evidências.',
+    badge: 'ONA & Normas',
+    accent: 'amber',
+    items: [
+      {
+        to: '/accreditation',
+        label: 'Manuais & Pré-Auditoria',
+        description: 'Cadastro de manuais, seções, requisitos, pré-auditoria e evidências',
+        icon: Award,
+      },
+      {
+        to: '/accreditation/minutes',
+        label: 'Atas de Reunião',
+        description: 'Registro de atas, participantes, deliberações e vínculos com todo o sistema',
+        icon: ScrollText,
       },
     ],
   },
@@ -174,6 +198,14 @@ export function isNavItemActive(pathname: string, itemTo: string): boolean {
       pathname.startsWith('/quality/documents/') ||
       pathname === '/quality/ombudsman' ||
       pathname.startsWith('/quality/ombudsman/')
+    ) {
+      return false;
+    }
+  }
+  if (itemTo === '/accreditation') {
+    if (
+      pathname === '/accreditation/minutes' ||
+      pathname.startsWith('/accreditation/minutes/')
     ) {
       return false;
     }

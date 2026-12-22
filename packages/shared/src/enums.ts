@@ -279,3 +279,105 @@ export const STRATEGIC_ACTION_EVENT_TYPES = [
   'EDICAO',
 ] as const;
 export type StrategicActionEventType = (typeof STRATEGIC_ACTION_EVENT_TYPES)[number];
+
+// ============================================================================
+// MÓDULO DE ACREDITAÇÃO (ONA, ISO, JCI, PRÉ-AUDITORIA E EVIDÊNCIAS)
+// ============================================================================
+export const ACCREDITATION_STANDARD_TYPES = [
+  'ONA',
+  'ISO_9001',
+  'JCI',
+  'PALC',
+  'QMENTUM',
+  'OUTRO',
+] as const;
+export type AccreditationStandardType = (typeof ACCREDITATION_STANDARD_TYPES)[number];
+
+export const ACCREDITATION_MANUAL_STATUSES = [
+  'EM_PREPARACAO',
+  'EM_PRE_AUDITORIA',
+  'ACREDITADO',
+  'ARQUIVADO',
+] as const;
+export type AccreditationManualStatus = (typeof ACCREDITATION_MANUAL_STATUSES)[number];
+
+export const ACCREDITATION_REQUIREMENT_LEVELS = [
+  'NIVEL_1',
+  'NIVEL_2',
+  'NIVEL_3',
+  'CORE',
+  'GERAL',
+] as const;
+export type AccreditationRequirementLevel = (typeof ACCREDITATION_REQUIREMENT_LEVELS)[number];
+
+export const ACCREDITATION_COMPLIANCE_STATUSES = [
+  'NAO_AVALIADO',
+  'CONFORME',
+  'PARCIALMENTE_CONFORME',
+  'NAO_CONFORME',
+  'NAO_APLICAVEL',
+] as const;
+export type AccreditationComplianceStatus = (typeof ACCREDITATION_COMPLIANCE_STATUSES)[number];
+
+export const ACCREDITATION_EVIDENCE_ENTITY_TYPES = [
+  'PROCESS',
+  'DOCUMENT',
+  'INDICATOR',
+  'RNC',
+  'OMBUDSMAN',
+  'STRATEGIC_PLAN',
+  'ACTION_PLAN',
+  'TRAINING',
+  'DEMAND',
+  'MEETING_MINUTE',
+  'EXTERNAL_LINK',
+] as const;
+export type AccreditationEvidenceEntityType = (typeof ACCREDITATION_EVIDENCE_ENTITY_TYPES)[number];
+
+export const MEETING_MINUTE_TYPES = [
+  'COMISSAO',
+  'DIRETORIA',
+  'QUALIDADE',
+  'SETORIAL',
+  'PRE_AUDITORIA',
+  'PLANEJAMENTO',
+  'OUTRA',
+] as const;
+export type MeetingMinuteType = (typeof MEETING_MINUTE_TYPES)[number];
+
+export const MEETING_MINUTE_STATUSES = [
+  'RASCUNHO',
+  'FINALIZADA',
+  'APROVADA',
+  'ARQUIVADA',
+] as const;
+export type MeetingMinuteStatus = (typeof MEETING_MINUTE_STATUSES)[number];
+
+export const MEETING_LINK_ENTITY_TYPES = [
+  'ACCREDITATION_REQUIREMENT',
+  'STRATEGIC_PLAN',
+  'ACTION_PLAN',
+  'RNC',
+  'PROCESS',
+  'OMBUDSMAN',
+  'DOCUMENT',
+  'INDICATOR',
+  'TRAINING',
+  'DEMAND',
+] as const;
+export type MeetingLinkEntityType = (typeof MEETING_LINK_ENTITY_TYPES)[number];
+
+export const ACCREDITATION_LOG_EVENT_TYPES = [
+  'MANUAL_CRIADO',
+  'MANUAL_EDITADO',
+  'SECAO_CRIADA',
+  'SECAO_EDITADA',
+  'SECAO_EXCLUIDA',
+  'REQUISITO_CRIADO',
+  'REQUISITO_EDITADO',
+  'REQUISITO_EXCLUIDO',
+  'PRE_AUDITORIA_AVALIADA',
+  'EVIDENCIA_VINCULADA',
+  'EVIDENCIA_REMOVIDA',
+] as const;
+export type AccreditationLogEventType = (typeof ACCREDITATION_LOG_EVENT_TYPES)[number];

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BellRing,
   Calendar,
   CheckCircle2,
@@ -21,7 +22,9 @@ import {
   Workflow,
 } from 'lucide-react';
 import {
+  AccreditationManualSummaryDto,
   DemandSummaryDto,
+  MeetingMinuteDto,
   NC_STAGE_LABELS,
   OMBUDSMAN_STAGE_LABELS,
   OmbudsmanSummaryDto,
@@ -49,6 +52,8 @@ interface HomeData {
   quality: QualityRecordSummaryDto[];
   strategicPlans: StrategicPlanSummaryDto[];
   strategicActions: StrategicActionPlanDto[];
+  accreditationManuals: AccreditationManualSummaryDto[];
+  meetingMinutes: MeetingMinuteDto[];
   demands: DemandSummaryDto[];
   loaded: {
     processes: boolean;
@@ -57,6 +62,8 @@ interface HomeData {
     quality: boolean;
     strategicPlans: boolean;
     strategicActions: boolean;
+    accreditation: boolean;
+    meetingMinutes: boolean;
     demands: boolean;
   };
 }
@@ -80,6 +87,8 @@ const INITIAL_DATA: HomeData = {
   quality: [],
   strategicPlans: [],
   strategicActions: [],
+  accreditationManuals: [],
+  meetingMinutes: [],
   demands: [],
   loaded: {
     processes: false,
@@ -88,6 +97,8 @@ const INITIAL_DATA: HomeData = {
     quality: false,
     strategicPlans: false,
     strategicActions: false,
+    accreditation: false,
+    meetingMinutes: false,
     demands: false,
   },
 };
@@ -127,6 +138,18 @@ const SECTION_STYLES: Record<
     statChip:
       'bg-violet-50/90 text-violet-800 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-200 dark:border-violet-800/70',
   },
+  amber: {
+    topBar: 'from-amber-500 via-orange-500 to-yellow-500',
+    iconBox:
+      'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+    badge:
+      'bg-amber-100/90 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70',
+    itemHover:
+      'hover:border-amber-300/90 hover:bg-amber-50/50 dark:hover:border-amber-700/70 dark:hover:bg-amber-950/30',
+    itemIcon: 'bg-amber-50 text-amber-600 dark:bg-amber-950/70 dark:text-amber-300',
+    statChip:
+      'bg-amber-50/90 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/70',
+  },
   indigo: {
     topBar: 'from-indigo-600 via-indigo-500 to-sky-400',
     iconBox:
@@ -156,6 +179,7 @@ const SECTION_STYLES: Record<
 const SECTION_ICONS: Record<ModuleSectionId, React.ElementType> = {
   quality: ShieldAlert,
   strategy: Compass,
+  accreditation: Award,
   information: ClipboardList,
   settings: Settings2,
 };
@@ -207,6 +231,8 @@ export const HomePage: React.FC = () => {
         qualityRes,
         strategyRes,
         strategyActionsRes,
+        accreditationRes,
+        minutesRes,
         demandsRes,
       ] = await Promise.allSettled([
         apiFetch<QualityProcessSummaryDto[]>('/quality-processes'),
@@ -215,6 +241,8 @@ export const HomePage: React.FC = () => {
         apiFetch<{ items: QualityRecordSummaryDto[] }>('/quality'),
         apiFetch<StrategicPlanSummaryDto[]>('/strategic-plans'),
         apiFetch<StrategicActionPlanDto[]>('/strategic-actions'),
+        apiFetch<AccreditationManualSummaryDto[]>('/accreditation/manuals'),
+        apiFetch<MeetingMinuteDto[]>('/meeting-minutes'),
         apiFetch<DemandSummaryDto[]>('/demands'),
       ]);
 
@@ -243,6 +271,14 @@ export const HomePage: React.FC = () => {
           strategyActionsRes.status === 'fulfilled' && Array.isArray(strategyActionsRes.value)
             ? strategyActionsRes.value
             : [],
+        accreditationManuals:
+          accreditationRes.status === 'fulfilled' && Array.isArray(accreditationRes.value)
+            ? accreditationRes.value
+            : [],
+        meetingMinutes:
+          minutesRes.status === 'fulfilled' && Array.isArray(minutesRes.value)
+            ? minutesRes.value
+            : [],
         demands:
           demandsRes.status === 'fulfilled' && Array.isArray(demandsRes.value)
             ? demandsRes.value
@@ -254,6 +290,8 @@ export const HomePage: React.FC = () => {
           quality: qualityRes.status === 'fulfilled',
           strategicPlans: strategyRes.status === 'fulfilled',
           strategicActions: strategyActionsRes.status === 'fulfilled',
+          accreditation: accreditationRes.status === 'fulfilled',
+          meetingMinutes: minutesRes.status === 'fulfilled',
           demands: demandsRes.status === 'fulfilled',
         },
       });
@@ -470,6 +508,23 @@ export const HomePage: React.FC = () => {
         tone: metrics.actionsOverdue.length > 0 ? 'alert' : 'neutral',
       };
     }
+    if (to === '/accreditation' && data.loaded.accreditation) {
+      const totalManuals = data.accreditationManuals.length;
+      const ncTotal = data.accreditationManuals.reduce((acc, m) => acc + m.naoConformeCount, 0);
+      return {
+        label:
+          ncTotal > 0
+            ? `${ncTotal} não conf.`
+            : `${totalManuals} ${totalManuals === 1 ? 'manual' : 'manuais'}`,
+        tone: ncTotal > 0 ? 'alert' : 'neutral',
+      };
+    }
+    if (to === '/accreditation/minutes' && data.loaded.meetingMinutes) {
+      const n = data.meetingMinutes.length;
+      return {
+        label: `${n} ${n === 1 ? 'ata' : 'atas'}`,
+      };
+    }
     if (to === '/demands' && data.loaded.demands) {
       return {
         label: `${metrics.demandsOpen} aberta${metrics.demandsOpen === 1 ? '' : 's'}`,
@@ -557,6 +612,13 @@ export const HomePage: React.FC = () => {
             >
               <ListChecks className="w-3.5 h-3.5" />
               Planos de Ação
+            </Link>
+            <Link
+              to="/accreditation"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-semibold shadow-xs"
+            >
+              <Award className="w-3.5 h-3.5" />
+              Acreditação (ONA)
             </Link>
             <Link
               to="/quality/documents"

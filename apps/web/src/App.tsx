@@ -25,6 +25,9 @@ import { OmbudsmanDetailPage } from './pages/OmbudsmanDetailPage';
 import { StrategicPlansPage } from './pages/StrategicPlansPage';
 import { StrategicPlanDetailPage } from './pages/StrategicPlanDetailPage';
 import { StrategicActionsPage } from './pages/StrategicActionsPage';
+import { AccreditationPage } from './pages/AccreditationPage';
+import { AccreditationDetailPage } from './pages/AccreditationDetailPage';
+import { MeetingMinutesPage } from './pages/MeetingMinutesPage';
 
 const ProtectedRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -66,6 +69,11 @@ export const App: React.FC = () => {
               <Route path="/strategy/plans" element={<StrategicPlansPage />} />
               <Route path="/strategy/plans/:id" element={<StrategicPlanDetailPage />} />
               <Route path="/strategy/actions" element={<StrategicActionsPage />} />
+
+              {/* Acreditação (ONA & Manuais) */}
+              <Route path="/accreditation" element={<AccreditationPage />} />
+              <Route path="/accreditation/minutes" element={<MeetingMinutesPage />} />
+              <Route path="/accreditation/:id" element={<AccreditationDetailPage />} />
 
               {/* Gestão de Informações */}
               <Route path="/demands" element={<DemandsPage />} />

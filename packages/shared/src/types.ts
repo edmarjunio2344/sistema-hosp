@@ -1,4 +1,10 @@
 import {
+  AccreditationComplianceStatus,
+  AccreditationEvidenceEntityType,
+  AccreditationLogEventType,
+  AccreditationManualStatus,
+  AccreditationRequirementLevel,
+  AccreditationStandardType,
   ActivityRiskCategory,
   ActivityRiskStatus,
   BscPerspective,
@@ -10,6 +16,9 @@ import {
   FlowchartNodeType,
   IndicatorFrequency,
   IndicatorPolarity,
+  MeetingLinkEntityType,
+  MeetingMinuteStatus,
+  MeetingMinuteType,
   NcActionStatus,
   NcClassification,
   NcEffectivenessResult,
@@ -896,5 +905,197 @@ export interface StrategicPlanDetailDto extends StrategicPlanSummaryDto {
   swotItems: StrategicSwotItemDto[];
   objectives: StrategicObjectiveDto[];
   actionPlans: StrategicActionPlanDto[];
+}
+
+// ============================================================================
+// MÓDULO DE ACREDITAÇÃO (MANUAIS ONA/NORMAS, REQUISITOS, PRÉ-AUDITORIA, EVIDÊNCIAS)
+// ============================================================================
+export interface AccreditationEvidenceDto {
+  id: string;
+  manualId: string;
+  requirementId: string;
+  requirementCode?: string;
+  requirementTitle?: string;
+  entityType: AccreditationEvidenceEntityType;
+  entityId: string | null;
+  entityCode: string | null;
+  entityTitle: string;
+  entityUrl: string | null;
+  notes: string | null;
+  linkedById: string | null;
+  linkedByName: string | null;
+  createdAt: string;
+}
+
+export interface AccreditationPreAuditHistoryDto {
+  id: string;
+  requirementId: string;
+  previousStatus: AccreditationComplianceStatus | null;
+  newStatus: AccreditationComplianceStatus;
+  notes: string | null;
+  auditedById: string | null;
+  auditedByName: string | null;
+  createdAt: string;
+}
+
+export interface AccreditationSectionDto {
+  id: string;
+  manualId: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  ownerUserId: string | null;
+  ownerUserName: string | null;
+  sortOrder: number;
+  requirementsCount: number;
+  conformeCount: number;
+  parcialCount: number;
+  naoConformeCount: number;
+  naoAplicavelCount: number;
+  evidencesCount: number;
+  compliancePercent: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccreditationActivityLogDto {
+  id: string;
+  manualId: string;
+  sectionId: string | null;
+  sectionTitle: string | null;
+  requirementId: string | null;
+  requirementCode: string | null;
+  requirementTitle: string | null;
+  eventType: AccreditationLogEventType;
+  summary: string;
+  changes: StrategicActionFieldChangeDto[];
+  actorId: string | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
+export interface AccreditationRequirementDto {
+  id: string;
+  manualId: string;
+  sectionId: string | null;
+  sectionName: string | null;
+  subsectionName: string | null;
+  code: string;
+  title: string;
+  description: string | null;
+  requirementLevel: AccreditationRequirementLevel;
+  isCore: boolean;
+  processId: string | null;
+  processCode: string | null;
+  processName: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  complianceStatus: AccreditationComplianceStatus;
+  preAuditNotes: string | null;
+  preAuditedById: string | null;
+  preAuditedByName: string | null;
+  preAuditedAt: string | null;
+  evidences: AccreditationEvidenceDto[];
+  auditHistory?: AccreditationPreAuditHistoryDto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccreditationManualSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  standardType: AccreditationStandardType;
+  version: string | null;
+  targetLevel: string | null;
+  status: AccreditationManualStatus;
+  auditTargetDate: string | null;
+  responsibleUserId: string | null;
+  responsibleUserName: string | null;
+  sectionsCount?: number;
+  requirementsCount: number;
+  conformeCount: number;
+  parcialCount: number;
+  naoConformeCount: number;
+  naoAvaliadoCount: number;
+  naoAplicavelCount: number;
+  evidencesCount: number;
+  compliancePercent: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccreditationManualDetailDto extends AccreditationManualSummaryDto {
+  description: string | null;
+  createdByName: string | null;
+  sections: AccreditationSectionDto[];
+  requirements: AccreditationRequirementDto[];
+  activityLogs: AccreditationActivityLogDto[];
+}
+
+export interface AccreditationEvidenceCatalogItemDto {
+  entityType: AccreditationEvidenceEntityType;
+  entityId: string;
+  entityCode: string | null;
+  entityTitle: string;
+  subtitle: string | null;
+  entityUrl: string;
+}
+
+// ============================================================================
+// MÓDULO DE ACREDITAÇÃO — ATAS DE REUNIÃO E VÍNCULOS COM O SISTEMA
+// ============================================================================
+export interface MeetingParticipantItemDto {
+  userId?: string | null;
+  name: string;
+  role?: string | null;
+  present: boolean;
+}
+
+export interface MeetingMinuteLinkDto {
+  id: string;
+  minuteId: string;
+  entityType: MeetingLinkEntityType;
+  entityId: string;
+  entityCode: string | null;
+  entityTitle: string;
+  entityUrl: string | null;
+  notes: string | null;
+  linkedById: string | null;
+  linkedByName: string | null;
+  createdAt: string;
+}
+
+export interface MeetingMinuteDto {
+  id: string;
+  code: string;
+  title: string;
+  meetingType: MeetingMinuteType;
+  status: MeetingMinuteStatus;
+  meetingDate: string;
+  location: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  coordinatorUserId: string | null;
+  coordinatorUserName: string | null;
+  participants: MeetingParticipantItemDto[];
+  agenda: string | null;
+  summary: string | null;
+  decisions: string | null;
+  nextMeetingDate: string | null;
+  links: MeetingMinuteLinkDto[];
+  createdById: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MeetingLinkCatalogItemDto {
+  entityType: MeetingLinkEntityType;
+  entityId: string;
+  entityCode: string | null;
+  entityTitle: string;
+  subtitle: string | null;
+  entityUrl: string;
 }
 
