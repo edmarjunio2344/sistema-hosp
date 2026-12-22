@@ -23,6 +23,7 @@ import {
 } from '@rdt/shared';
 import { apiFetch } from '../lib/api';
 import { formatDateBr, formatDateTimeBr } from '../lib/format';
+import { useAuth } from '../contexts/AuthContext';
 
 const STAGE_BADGE: Record<NcStage, string> = {
   TRIAGEM_QUALIDADE: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
@@ -42,6 +43,8 @@ const RISK_BADGE: Record<NcRiskLevel, string> = {
 };
 
 export const QualityPage: React.FC = () => {
+  const { user } = useAuth();
+  const isColaboradorOnly = user?.role === 'FUNCIONARIO';
   const navigate = useNavigate();
   const [items, setItems] = useState<QualityRecordSummaryDto[]>([]);
   const [isQualityMember, setIsQualityMember] = useState(false);
@@ -127,13 +130,7 @@ export const QualityPage: React.FC = () => {
       setOccurrenceLocation('');
       setFiles([]);
 
-      if (isAnonymous && !isQualityMember) {
-        setCreateSuccessMsg(
-          `Registro ${created.code} enviado anonimamente para a caixa de entrada da Qualidade. Seus dados pessoais não foram gravados.`,
-        );
-      } else {
-        navigate(`/quality/${created.id}`);
-      }
+      navigate(`/quality/${created.id}`);
       await loadRecords();
     } catch (err: any) {
       setError(err.message || 'Falha ao registrar ocorrência.');
@@ -159,6 +156,7 @@ export const QualityPage: React.FC = () => {
           type="button"
           onClick={() => {
             setCreateSuccessMsg(null);
+            if (isColaboradorOnly) setIsAnonymous(true);
             setShowCreate(true);
           }}
           className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
@@ -357,42 +355,54 @@ export const QualityPage: React.FC = () => {
               {/* Modo Identificado vs Anônimo */}
               <div>
                 <label className="block font-semibold mb-1.5">Identificação do Relato</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAnonymous(false)}
-                    className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
-                      !isAnonymous
-                        ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
-                        : 'border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    <UserCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-semibold">Identificar-se</div>
-                      <div className="text-[10px] text-slate-500">
-                        Seu nome fica registrado para acompanhamento.
-                      </div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsAnonymous(true)}
-                    className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
-                      isAnonymous
-                        ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
-                        : 'border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
+                {isColaboradorOnly ? (
+                  <div className="p-3 rounded-xl border border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40 flex items-start gap-2.5">
                     <EyeOff className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-semibold">Registrar Anonimamente</div>
+                      <div className="font-semibold">Registro Anônimo Obrigatório</div>
                       <div className="text-[10px] text-slate-500">
-                        Oculta seus dados pessoais e de login (Cultura Justa).
+                        Seu perfil de Colaborador registra ocorrências exclusivamente no modo anônimo (Cultura Justa). Você poderá acompanhar apenas a evolução dos registros que abrir.
                       </div>
                     </div>
-                  </button>
-                </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAnonymous(false)}
+                      className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                        !isAnonymous
+                          ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+                          : 'border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      <UserCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold">Identificar-se</div>
+                        <div className="text-[10px] text-slate-500">
+                          Seu nome fica registrado para acompanhamento.
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAnonymous(true)}
+                      className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                        isAnonymous
+                          ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+                          : 'border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      <EyeOff className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold">Registrar Anonimamente</div>
+                        <div className="text-[10px] text-slate-500">
+                          Oculta seus dados pessoais e de login (Cultura Justa).
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div>

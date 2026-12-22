@@ -797,9 +797,23 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
         {/* ABA 1: CRIAR DEMANDA RÁPIDA (< 30s) + PRINT EM 1 CLIQUE */}
         {tab === 'QUICK_NEW' && (
           <form onSubmit={handleQuickSubmit} className="space-y-3">
-            {user.role === 'AUDITOR' ? (
-              <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
-                Perfil Auditor é somente leitura. Utilize as abas Buscar ou Ajuda Site.
+            {user.role === 'AUDITOR' || user.role === 'FUNCIONARIO' ? (
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 space-y-2">
+                <div>
+                  {user.role === 'FUNCIONARIO'
+                    ? 'Perfil Colaborador é somente visualização nas Informações. Para relatar uma Não Conformidade anônima, acesse Qualidade (RNC) no Painel Web.'
+                    : 'Perfil Auditor é somente leitura. Utilize as abas Buscar ou Ajuda.'}
+                </div>
+                {user.role === 'FUNCIONARIO' && (
+                  <a
+                    href={`${webBaseUrl}/quality`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold text-[11px]"
+                  >
+                    Abrir RNC Anônima no Painel <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             ) : (
               <>
@@ -1073,7 +1087,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                 <div className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="flex justify-between items-center font-mono text-[11px] text-indigo-600 font-bold">
                     <span>{selectedDemand.code}</span>
-                    {user.role !== 'AUDITOR' ? (
+                    {user.role !== 'AUDITOR' && user.role !== 'FUNCIONARIO' ? (
                       <select
                         value={selectedDemand.status}
                         disabled={busy}
@@ -1137,7 +1151,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                   ))}
                 </div>
 
-                {user.role !== 'AUDITOR' && (
+                {user.role !== 'AUDITOR' && user.role !== 'FUNCIONARIO' && (
                   <div className="space-y-2">
                     <textarea
                       rows={2}

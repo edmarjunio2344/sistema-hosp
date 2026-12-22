@@ -275,7 +275,7 @@ export class AttachmentsController {
   ) {}
 
   @Post('upload')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Faz upload imutável de anexo (print, PDF, e-mail, áudio) com cálculo SHA-256',

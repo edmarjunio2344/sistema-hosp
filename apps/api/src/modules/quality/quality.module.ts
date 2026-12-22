@@ -193,16 +193,25 @@ export class QualityService {
     const params: unknown[] = [];
 
     if (!isQuality && user.role !== 'AUDITOR') {
-      const allowed = getAllowedDepartmentIds(user);
       params.push(user.id);
       const uIdx = params.length;
-      if (allowed.length > 0) {
-        params.push(allowed);
+      if (user.role === 'FUNCIONARIO') {
+        // Colaborador visualiza apenas as RNCs que ele mesmo abriu (inclusive anônimas) ou que foram atribuídas a ele
         conditions.push(
-          `(qr.target_department_id = ANY($${params.length}::uuid[]) OR qr.responsible_user_id = $${uIdx} OR qr.reporter_id = $${uIdx})`,
+          `(qr.reporter_id = $${uIdx} OR qr.anonymous_creator_id = $${uIdx} OR qr.responsible_user_id = $${uIdx})`,
         );
       } else {
-        conditions.push(`(qr.responsible_user_id = $${uIdx} OR qr.reporter_id = $${uIdx})`);
+        const allowed = getAllowedDepartmentIds(user);
+        if (allowed.length > 0) {
+          params.push(allowed);
+          conditions.push(
+            `(qr.target_department_id = ANY($${params.length}::uuid[]) OR qr.responsible_user_id = $${uIdx} OR qr.reporter_id = $${uIdx} OR qr.anonymous_creator_id = $${uIdx})`,
+          );
+        } else {
+          conditions.push(
+            `(qr.responsible_user_id = $${uIdx} OR qr.reporter_id = $${uIdx} OR qr.anonymous_creator_id = $${uIdx})`,
+          );
+        }
       }
     }
 
@@ -284,9 +293,12 @@ export class QualityService {
     if (!isQuality && user.role !== 'AUDITOR') {
       const allowed = getAllowedDepartmentIds(user);
       const canSee =
-        (r.target_department_id && allowed.includes(r.target_department_id)) ||
         r.responsible_user_id === user.id ||
-        r.reporter_id === user.id;
+        r.reporter_id === user.id ||
+        r.anonymous_creator_id === user.id ||
+        (user.role !== 'FUNCIONARIO' &&
+          r.target_department_id &&
+          allowed.includes(r.target_department_id));
       if (!canSee) {
         throw new ForbiddenException('Sem permissão para visualizar este registro de Qualidade.');
       }
@@ -401,6 +413,11 @@ export class QualityService {
     if (!dto.description?.trim() || dto.description.trim().length < 10) {
       throw new BadRequestException('Descreva o ocorrido com pelo menos 10 caracteres.');
     }
+    if (user.role === 'FUNCIONARIO' && !dto.isAnonymous) {
+      throw new ForbiddenException(
+        'Colaboradores podem registrar apenas Não Conformidades no modo anônimo.',
+      );
+    }
     const isAnon = Boolean(dto.isAnonymous);
 
     const created = await this.db.transaction(async (tx) => {
@@ -408,8 +425,8 @@ export class QualityService {
       const ins = await tx.query<any>(
         `INSERT INTO quality_records (
           code, title, description, occurrence_location, occurrence_date,
-          is_anonymous, reporter_id, stage
-        ) VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7, 'TRIAGEM_QUALIDADE')
+          is_anonymous, reporter_id, anonymous_creator_id, stage
+        ) VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7, $8, 'TRIAGEM_QUALIDADE')
         RETURNING *`,
         [
           code,
@@ -419,6 +436,7 @@ export class QualityService {
           dto.occurrenceDate || null,
           isAnon,
           isAnon ? null : user.id,
+          isAnon ? user.id : null,
         ],
       );
       const row = ins.rows[0];
@@ -445,56 +463,6 @@ export class QualityService {
       body: `${isAnon ? 'Registro Anônimo' : user.name}: "${created.title}" — aguardando triagem da Qualidade.`,
       linkUrl: `/quality/${created.id}`,
     });
-
-    if (isAnon && !(await this.isQualityMember(user))) {
-      // Para registro anônimo de colaborador comum, retorna apenas código/resumo sem expor usuário
-      return {
-        id: created.id,
-        code: created.code,
-        title: created.title,
-        occurrenceLocation: created.occurrence_location || null,
-        occurrenceDate: created.occurrence_date
-          ? new Date(created.occurrence_date).toISOString()
-          : null,
-        isAnonymous: true,
-        reporterName: null,
-        stage: 'TRIAGEM_QUALIDADE',
-        classification: null,
-        riskLevel: null,
-        targetDepartmentId: null,
-        targetDepartmentName: null,
-        responsibleUserId: null,
-        responsibleUserName: null,
-        responseDueDate: null,
-        effectivenessDueDate: null,
-        effectivenessResult: null,
-        actionPlansCount: 0,
-        actionPlansCompleted: 0,
-        createdAt: new Date(created.created_at).toISOString(),
-        updatedAt: new Date(created.updated_at).toISOString(),
-        description: created.description,
-        immediateAction: null,
-        triageNotes: null,
-        triagedByName: null,
-        triagedAt: null,
-        rootCauseMethod: null,
-        rootCauseData: {},
-        rootCauseSummary: null,
-        analysisSubmittedAt: null,
-        validationNotes: null,
-        validatedByName: null,
-        validatedAt: null,
-        executionNotes: null,
-        executionCompletedAt: null,
-        effectivenessNotes: null,
-        effectivenessCheckedByName: null,
-        effectivenessCheckedAt: null,
-        isQualityMember: false,
-        actionPlans: [],
-        evidences: [],
-        timeline: [],
-      };
-    }
 
     return this.getById(created.id, user);
   }

@@ -65,14 +65,14 @@ export class DemandsController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Registra nova demanda com numeração sequencial atômica' })
   create(@Body() dto: CreateDemandDto, @CurrentUser() user: AuthenticatedUser) {
     return this.demandsService.create(dto, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza dados da demanda gravando antes/depois na auditoria' })
   update(
     @Param('id') id: string,
@@ -83,7 +83,7 @@ export class DemandsController {
   }
 
   @Post(':id/status')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Altera o status da demanda registrando nota automática e carimbo de conclusão',
   })
@@ -122,7 +122,7 @@ export class DemandsController {
   }
 
   @Post(':id/comments')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Adiciona comentário ou retificação imutável na linha do tempo da demanda',
   })
@@ -135,7 +135,7 @@ export class DemandsController {
   }
 
   @Post(':id/relations')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Vincula outra demanda relacionada' })
   addRelation(
     @Param('id') id: string,
@@ -146,7 +146,7 @@ export class DemandsController {
   }
 
   @Delete(':id/relations/:relationId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove vínculo entre demandas via exclusão lógica justificada' })
   removeRelation(
     @Param('id') id: string,

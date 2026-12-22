@@ -116,7 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         completeSession,
         logout,
         refreshUser,
-        canMutate: Boolean(user && user.role !== 'AUDITOR'),
+        canMutate: Boolean(user && (user.role === 'ADMIN' || user.role === 'GESTOR')),
       }}
     >
       {children}
