@@ -13,6 +13,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
   FileCheck2,
   FileText,
   Link2,
@@ -173,8 +174,9 @@ export const MeetingMinutesPage: React.FC = () => {
   const [externalName, setExternalName] = useState('');
   const [externalRole, setExternalRole] = useState('');
 
-  // Drawer de Detalhes & Vínculos da Ata
+  // Modal / Visualizador Completo da Ata & Vínculos
   const [activeMinute, setActiveMinute] = useState<MeetingMinuteDto | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'document' | 'links'>('document');
   const [linkCatalog, setLinkCatalog] = useState<MeetingLinkCatalogItemDto[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [linkTypeFilter, setLinkTypeFilter] = useState<'ALL' | MeetingLinkEntityType>('ALL');
@@ -207,18 +209,22 @@ export const MeetingMinutesPage: React.FC = () => {
   }, [loadData]);
 
   // Abre automaticamente a ata se vier `?minute=<id>` (ex.: clicando na evidência de um requisito ONA!)
-  const openDrawerById = useCallback(async (minuteId: string) => {
-    setLinkToast(null);
-    setSelectedLinkItem(null);
-    setLinkQuery('');
-    setLinkNotes('');
-    try {
-      const detail = await apiFetch<MeetingMinuteDto>(`/meeting-minutes/${minuteId}`);
-      setActiveMinute(detail);
-    } catch (err: any) {
-      setError(err.message || 'Ata de reunião não encontrada.');
-    }
-  }, []);
+  const openDrawerById = useCallback(
+    async (minuteId: string, initialTab: 'document' | 'links' = 'document') => {
+      setLinkToast(null);
+      setSelectedLinkItem(null);
+      setLinkQuery('');
+      setLinkNotes('');
+      setDrawerTab(initialTab);
+      try {
+        const detail = await apiFetch<MeetingMinuteDto>(`/meeting-minutes/${minuteId}`);
+        setActiveMinute(detail);
+      } catch (err: any) {
+        setError(err.message || 'Ata de reunião não encontrada.');
+      }
+    },
+    [],
+  );
 
   const closeDrawer = useCallback(() => {
     setActiveMinute(null);
@@ -820,7 +826,16 @@ export const MeetingMinutesPage: React.FC = () => {
           {filtered.map((m) => (
             <div
               key={m.id}
-              className="surface-card p-4 sm:p-5 space-y-3 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 transition-all"
+              onClick={() => openDrawerById(m.id, 'document')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openDrawerById(m.id, 'document');
+                }
+              }}
+              className="surface-card p-4 sm:p-5 space-y-3 border border-slate-200/80 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 cursor-pointer transition-all group"
             >
               <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                 <div className="space-y-1.5 min-w-0 flex-1">
@@ -842,19 +857,18 @@ export const MeetingMinutesPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openDrawerById(m.id)}
-                    className="text-left text-sm sm:text-base font-bold text-slate-900 dark:text-white hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
-                  >
+                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
                     {m.title}
-                  </button>
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {m.coordinatorUserName && (
                       <span className="inline-flex items-center gap-1">
                         <User className="w-3.5 h-3.5" />
-                        Coord.: <strong className="text-slate-700 dark:text-slate-300">{m.coordinatorUserName}</strong>
+                        Coord.:{' '}
+                        <strong className="text-slate-700 dark:text-slate-300">
+                          {m.coordinatorUserName}
+                        </strong>
                       </span>
                     )}
                     {m.departmentName && (
@@ -883,14 +897,25 @@ export const MeetingMinutesPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div
+                  className="flex flex-wrap items-center gap-1.5 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
-                    onClick={() => openDrawerById(m.id)}
+                    onClick={() => openDrawerById(m.id, 'document')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-950 dark:text-amber-300 text-xs font-semibold"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Visualizar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openDrawerById(m.id, 'links')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:hover:bg-violet-950 dark:text-violet-300 text-xs font-semibold"
                   >
                     <Link2 className="w-3.5 h-3.5" />
-                    Abrir & Vincular
+                    Vincular
                     {m.links.length > 0 && (
                       <span className="px-1.5 rounded-full bg-violet-200/80 dark:bg-violet-800 text-[10px]">
                         {m.links.length}
@@ -930,7 +955,10 @@ export const MeetingMinutesPage: React.FC = () => {
 
               {/* Vínculos já associados à ata */}
               {m.links.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                <div
+                  className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                     Vinculada a:
                   </span>
@@ -1260,381 +1288,517 @@ export const MeetingMinutesPage: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== DRAWER LATERAL DA ATA + VÍNCULOS UNIVERSAIS ==================== */}
+      {/* ==================== MODAL VISUALIZADOR COMPLETO DA ATA + VÍNCULOS ==================== */}
       {activeMinute && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end">
-          <div className="bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 w-full max-w-3xl h-full flex flex-col shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
-                    {activeMinute.code}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${STATUS_BADGE[activeMinute.status]}`}
-                  >
-                    {MEETING_MINUTE_STATUS_LABELS[activeMinute.status]}
-                  </span>
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+          onClick={closeDrawer}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Cabeçalho do Visualizador */}
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70">
+                      {activeMinute.code}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {MEETING_MINUTE_TYPE_LABELS[activeMinute.meetingType]}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_BADGE[activeMinute.status]}`}
+                    >
+                      {MEETING_MINUTE_STATUS_LABELS[activeMinute.status]}
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1.5 leading-snug">
+                    {activeMinute.title}
+                  </h2>
                 </div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                  {activeMinute.title}
-                </h2>
-              </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handlePrintMinute(activeMinute)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Imprimir
-                </button>
-                {canEdit && (
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => openEditModal(activeMinute)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    onClick={() => handlePrintMinute(activeMinute)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Editar
+                    <Printer className="w-3.5 h-3.5" />
+                    Imprimir
                   </button>
-                )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(activeMinute)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Editar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={closeDrawer}
+                    className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Abas: Conteúdo Completo vs Vínculos com o Sistema */}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={closeDrawer}
-                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  onClick={() => setDrawerTab('document')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                    drawerTab === 'document'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
                 >
-                  <X className="w-4 h-4" />
+                  <Eye className="w-3.5 h-3.5" />
+                  Conteúdo Completo da Ata
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDrawerTab('links')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                    drawerTab === 'links'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  Vínculos com o Sistema ({activeMinute.links.length})
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {/* Metadados */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 text-xs">
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Tipo</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {MEETING_MINUTE_TYPE_LABELS[activeMinute.meetingType]}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Data / Hora</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {formatDateTimeBr(activeMinute.meetingDate)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Coordenador</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {activeMinute.coordinatorUserName || 'Não definido'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Setor / Comissão</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {activeMinute.departmentName || 'Institucional'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Local</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {activeMinute.location || '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase font-bold text-slate-400">Próxima Reunião</div>
-                  <div className="font-semibold text-slate-800 dark:text-slate-200">
-                    {activeMinute.nextMeetingDate
-                      ? formatDateBr(activeMinute.nextMeetingDate)
-                      : '—'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Participantes */}
-              {activeMinute.participants.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    Participantes ({activeMinute.participants.length})
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeMinute.participants.map((p, idx) => (
-                      <span
-                        key={`${p.name}-${idx}`}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium ${
-                          p.present
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-500 line-through dark:bg-slate-800'
-                        }`}
-                      >
-                        {p.name}
-                        {p.role ? ` • ${p.role}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Conteúdo da Ata */}
-              <div className="space-y-3 text-xs">
-                {activeMinute.agenda && (
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">
-                      Pauta da Reunião
-                    </div>
-                    <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                      {activeMinute.agenda}
-                    </p>
-                  </div>
-                )}
-                {activeMinute.summary && (
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                    <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">
-                      Resumo / Assuntos Discutidos
-                    </div>
-                    <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                      {activeMinute.summary}
-                    </p>
-                  </div>
-                )}
-                {activeMinute.decisions && (
-                  <div className="p-3.5 rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20">
-                    <div className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 mb-1">
-                      Deliberações e Encaminhamentos
-                    </div>
-                    <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
-                      {activeMinute.decisions}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Vínculos Existentes */}
-              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Link2 className="w-4 h-4 text-violet-500" />
-                  Vínculos desta Ata com o Sistema ({activeMinute.links.length})
-                </div>
-
-                {activeMinute.links.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    Nenhum vínculo ainda. Use o buscador abaixo para atrelar esta ata como evidência
-                    de requisitos de acreditação ou vinculá-la a planejamentos, RNCs, processos ou
-                    ouvidorias.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {activeMinute.links.map((l) => {
-                      const meta = LINK_TYPE_META[l.entityType];
-                      const LIcon = meta.icon;
-                      return (
-                        <div
-                          key={l.id}
-                          className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/50 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold border ${meta.pill}`}
-                              >
-                                <LIcon className="w-3 h-3" />
-                                {MEETING_LINK_TYPE_LABELS[l.entityType]}
-                              </span>
-                              {l.entityCode && (
-                                <span className="text-[10px] font-mono font-bold text-slate-500">
-                                  {l.entityCode}
-                                </span>
-                              )}
-                            </div>
-                            <Link
-                              to={l.entityUrl || '#'}
-                              className="text-xs font-bold text-slate-900 dark:text-white hover:text-violet-600 inline-flex items-center gap-1"
-                            >
-                              <span className="truncate">{l.entityTitle}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0" />
-                            </Link>
-                            {l.notes && (
-                              <div className="text-[11px] text-slate-500">{l.notes}</div>
-                            )}
-                          </div>
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteLink(l.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
-                              title="Remover vínculo"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Painel para Vincular a Qualquer Módulo do Sistema */}
-              {canEdit && (
-                <form
-                  onSubmit={handleAddLink}
-                  className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/25 border border-violet-200/80 dark:border-violet-800/60 space-y-3"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
-                      <Plus className="w-4 h-4 text-violet-600" />
-                      Vincular a Requisito, Planejamento, RNC, Processo, Ouvidoria ou outro registro
-                    </div>
-                    <p className="text-[11px] text-violet-700/90 dark:text-violet-300/80 mt-0.5">
-                      Ao vincular a um <strong>Requisito de Acreditação</strong>, esta ata entra
-                      automaticamente como evidência de cumprimento naquele requisito.
-                    </p>
-                  </div>
-
-                  {linkToast && (
-                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      {linkToast}
-                    </div>
-                  )}
-
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={linkQuery}
-                      onChange={(e) => setLinkQuery(e.target.value)}
-                      placeholder="Pesquise por requisito ONA, planejamento, RNC, processo, ouvidoria, plano de ação..."
-                      className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLinkTypeFilter('ALL');
-                        setSelectedLinkItem(null);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border ${
-                        linkTypeFilter === 'ALL'
-                          ? 'bg-violet-600 text-white border-violet-600'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                      }`}
-                    >
-                      Todos ({linkCatalogCounts.ALL || 0})
-                    </button>
-                    {MEETING_LINK_ENTITY_TYPES.map((t) => {
-                      const meta = LINK_TYPE_META[t];
-                      const active = linkTypeFilter === t;
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => {
-                            setLinkTypeFilter(t);
-                            setSelectedLinkItem(null);
-                          }}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-semibold border ${
-                            active
-                              ? `${meta.pill} ring-2 ring-violet-500`
-                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                          }`}
-                        >
-                          {meta.short} ({linkCatalogCounts[t] || 0})
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 divide-y divide-slate-100 dark:divide-slate-800">
-                    {loadingCatalog ? (
-                      <div className="p-4 text-center text-xs text-slate-400">
-                        Carregando registros...
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {drawerTab === 'document' ? (
+                <>
+                  {/* Ficha da Reunião */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50/90 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 text-xs">
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Data e Hora
                       </div>
-                    ) : visibleLinkCatalog.length === 0 ? (
-                      <div className="p-4 text-center text-xs text-slate-400">
-                        Nenhum registro encontrado.
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {formatDateTimeBr(activeMinute.meetingDate)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Coordenador
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {activeMinute.coordinatorUserName || 'Não definido'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Setor / Comissão
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {activeMinute.departmentName || 'Institucional'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Local / Sala
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {activeMinute.location || 'Não informado'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Próxima Reunião
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {activeMinute.nextMeetingDate
+                          ? formatDateTimeBr(activeMinute.nextMeetingDate)
+                          : 'Não agendada'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        Registrada por
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        {activeMinute.createdByName || '—'} ({formatDateBr(activeMinute.createdAt)})
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tabela de Participantes */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-amber-500" />
+                      Participantes ({activeMinute.participants.length})
+                    </div>
+                    {activeMinute.participants.length === 0 ? (
+                      <div className="p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                        Nenhum participante listado nesta ata.
                       </div>
                     ) : (
-                      visibleLinkCatalog.map((item) => {
-                        const already = linkedKeys.has(`${item.entityType}:${item.entityId}`);
-                        const selected =
-                          selectedLinkItem?.entityId === item.entityId &&
-                          selectedLinkItem?.entityType === item.entityType;
-                        const meta = LINK_TYPE_META[item.entityType];
-                        const Icon = meta.icon;
-
-                        return (
-                          <button
-                            key={`${item.entityType}-${item.entityId}`}
-                            type="button"
-                            disabled={already}
-                            onClick={() => setSelectedLinkItem(item)}
-                            className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
-                              already
-                                ? 'opacity-50 bg-slate-50 dark:bg-slate-900/40 cursor-not-allowed'
-                                : selected
-                                  ? 'bg-violet-50 dark:bg-violet-950/50'
-                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                            }`}
-                          >
-                            <div className="flex items-start gap-2 min-w-0 flex-1">
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold border shrink-0 mt-0.5 ${meta.pill}`}
-                              >
-                                <Icon className="w-3 h-3" />
-                                {meta.short}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                                  {item.entityCode && (
-                                    <span className="font-mono text-violet-700 dark:text-violet-300 mr-1">
-                                      {item.entityCode}
-                                    </span>
-                                  )}
-                                  {item.entityTitle}
-                                </div>
-                                {item.subtitle && (
-                                  <div className="text-[10px] text-slate-500 truncate">
-                                    {item.subtitle}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                            {already ? (
-                              <span className="text-[10px] font-semibold text-emerald-600 shrink-0">
-                                Vinculado
-                              </span>
-                            ) : selected ? (
-                              <Check className="w-4 h-4 text-violet-600 shrink-0" />
-                            ) : null}
-                          </button>
-                        );
-                      })
+                      <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-slate-50 dark:bg-slate-950/60 text-[10px] uppercase text-slate-500">
+                            <tr>
+                              <th className="px-3.5 py-2 font-bold">Nome</th>
+                              <th className="px-3.5 py-2 font-bold">Função / Papel</th>
+                              <th className="px-3.5 py-2 font-bold text-right">Presença</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {activeMinute.participants.map((p, idx) => (
+                              <tr key={`${p.name}-${idx}`}>
+                                <td className="px-3.5 py-2 font-semibold text-slate-800 dark:text-slate-200">
+                                  {p.name}
+                                </td>
+                                <td className="px-3.5 py-2 text-slate-500 dark:text-slate-400">
+                                  {p.role || 'Participante'}
+                                </td>
+                                <td className="px-3.5 py-2 text-right">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      p.present
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {p.present ? 'Presente' : 'Ausente'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={linkNotes}
-                      onChange={(e) => setLinkNotes(e.target.value)}
-                      placeholder="Observação do vínculo (opcional)..."
-                      className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="submit"
-                      disabled={saving || !selectedLinkItem}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold shrink-0"
-                    >
-                      <Link2 className="w-3.5 h-3.5" />
-                      {saving ? 'Vinculando...' : 'Vincular à Ata'}
-                    </button>
+                  {/* Pauta da Reunião */}
+                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <div className="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
+                      Pauta da Reunião
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                      {activeMinute.agenda || 'Não informada.'}
+                    </p>
                   </div>
-                </form>
+
+                  {/* Resumo / Assuntos Discutidos */}
+                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <div className="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
+                      Resumo / Assuntos Discutidos
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                      {activeMinute.summary || 'Não informado.'}
+                    </p>
+                  </div>
+
+                  {/* Deliberações e Encaminhamentos */}
+                  <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-1.5">
+                    <div className="text-[11px] uppercase tracking-wider font-bold text-emerald-700 dark:text-emerald-400">
+                      Deliberações e Encaminhamentos
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+                      {activeMinute.decisions || 'Nenhuma deliberação registrada.'}
+                    </p>
+                  </div>
+
+                  {/* Resumo de Vínculos com atalho para gerenciar */}
+                  <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-950/40 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <Link2 className="w-4 h-4 text-violet-500" />
+                        Registros Vinculados & Evidências ({activeMinute.links.length})
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setDrawerTab('links')}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Gerenciar Vínculos
+                        </button>
+                      )}
+                    </div>
+
+                    {activeMinute.links.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        Nenhum vínculo cadastrado ainda. Clique em <strong>Gerenciar Vínculos</strong> para associar esta ata a requisitos ONA, planejamentos, RNCs, processos ou ouvidorias.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {activeMinute.links.map((l) => {
+                          const meta = LINK_TYPE_META[l.entityType];
+                          const LIcon = meta.icon;
+                          return (
+                            <Link
+                              key={l.id}
+                              to={l.entityUrl || '#'}
+                              className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-violet-400 flex items-start gap-2 transition-all"
+                            >
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${meta.pill}`}
+                              >
+                                <LIcon className="w-3 h-3" />
+                                {meta.short}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {l.entityCode ? `${l.entityCode} — ` : ''}
+                                  {l.entityTitle}
+                                </div>
+                                {l.notes && (
+                                  <div className="text-[10px] text-slate-500 truncate">
+                                    {l.notes}
+                                  </div>
+                                )}
+                              </div>
+                              <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Aba 2: Vínculos Existentes + Buscador Universal */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Link2 className="w-4 h-4 text-violet-500" />
+                      Vínculos desta Ata com o Sistema ({activeMinute.links.length})
+                    </div>
+
+                    {activeMinute.links.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        Nenhum vínculo ainda. Use o buscador abaixo para atrelar esta ata como
+                        evidência de requisitos de acreditação ou vinculá-la a planejamentos, RNCs,
+                        processos ou ouvidorias.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {activeMinute.links.map((l) => {
+                          const meta = LINK_TYPE_META[l.entityType];
+                          const LIcon = meta.icon;
+                          return (
+                            <div
+                              key={l.id}
+                              className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/50 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold border ${meta.pill}`}
+                                  >
+                                    <LIcon className="w-3 h-3" />
+                                    {MEETING_LINK_TYPE_LABELS[l.entityType]}
+                                  </span>
+                                  {l.entityCode && (
+                                    <span className="text-[10px] font-mono font-bold text-slate-500">
+                                      {l.entityCode}
+                                    </span>
+                                  )}
+                                </div>
+                                <Link
+                                  to={l.entityUrl || '#'}
+                                  className="text-xs font-bold text-slate-900 dark:text-white hover:text-violet-600 inline-flex items-center gap-1"
+                                >
+                                  <span className="truncate">{l.entityTitle}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </Link>
+                                {l.notes && (
+                                  <div className="text-[11px] text-slate-500">{l.notes}</div>
+                                )}
+                              </div>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteLink(l.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+                                  title="Remover vínculo"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {canEdit && (
+                    <form
+                      onSubmit={handleAddLink}
+                      className="p-4 rounded-2xl bg-violet-50/60 dark:bg-violet-950/25 border border-violet-200/80 dark:border-violet-800/60 space-y-3"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-violet-900 dark:text-violet-200 flex items-center gap-1.5">
+                          <Plus className="w-4 h-4 text-violet-600" />
+                          Vincular a Requisito, Planejamento, RNC, Processo, Ouvidoria ou outro registro
+                        </div>
+                        <p className="text-[11px] text-violet-700/90 dark:text-violet-300/80 mt-0.5">
+                          Ao vincular a um <strong>Requisito de Acreditação</strong>, esta ata entra
+                          automaticamente como evidência de cumprimento naquele requisito.
+                        </p>
+                      </div>
+
+                      {linkToast && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          {linkToast}
+                        </div>
+                      )}
+
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={linkQuery}
+                          onChange={(e) => setLinkQuery(e.target.value)}
+                          placeholder="Pesquise por requisito ONA, planejamento, RNC, processo, ouvidoria, plano de ação..."
+                          className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLinkTypeFilter('ALL');
+                            setSelectedLinkItem(null);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border ${
+                            linkTypeFilter === 'ALL'
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          Todos ({linkCatalogCounts.ALL || 0})
+                        </button>
+                        {MEETING_LINK_ENTITY_TYPES.map((t) => {
+                          const meta = LINK_TYPE_META[t];
+                          const active = linkTypeFilter === t;
+                          return (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => {
+                                setLinkTypeFilter(t);
+                                setSelectedLinkItem(null);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-semibold border ${
+                                active
+                                  ? `${meta.pill} ring-2 ring-violet-500`
+                                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              {meta.short} ({linkCatalogCounts[t] || 0})
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 divide-y divide-slate-100 dark:divide-slate-800">
+                        {loadingCatalog ? (
+                          <div className="p-4 text-center text-xs text-slate-400">
+                            Carregando registros...
+                          </div>
+                        ) : visibleLinkCatalog.length === 0 ? (
+                          <div className="p-4 text-center text-xs text-slate-400">
+                            Nenhum registro encontrado.
+                          </div>
+                        ) : (
+                          visibleLinkCatalog.map((item) => {
+                            const already = linkedKeys.has(`${item.entityType}:${item.entityId}`);
+                            const selected =
+                              selectedLinkItem?.entityId === item.entityId &&
+                              selectedLinkItem?.entityType === item.entityType;
+                            const meta = LINK_TYPE_META[item.entityType];
+                            const Icon = meta.icon;
+
+                            return (
+                              <button
+                                key={`${item.entityType}-${item.entityId}`}
+                                type="button"
+                                disabled={already}
+                                onClick={() => setSelectedLinkItem(item)}
+                                className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                                  already
+                                    ? 'opacity-50 bg-slate-50 dark:bg-slate-900/40 cursor-not-allowed'
+                                    : selected
+                                      ? 'bg-violet-50 dark:bg-violet-950/50'
+                                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                }`}
+                              >
+                                <div className="flex items-start gap-2 min-w-0 flex-1">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold border shrink-0 mt-0.5 ${meta.pill}`}
+                                  >
+                                    <Icon className="w-3 h-3" />
+                                    {meta.short}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                      {item.entityCode && (
+                                        <span className="font-mono text-violet-700 dark:text-violet-300 mr-1">
+                                          {item.entityCode}
+                                        </span>
+                                      )}
+                                      {item.entityTitle}
+                                    </div>
+                                    {item.subtitle && (
+                                      <div className="text-[10px] text-slate-500 truncate">
+                                        {item.subtitle}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                {already ? (
+                                  <span className="text-[10px] font-semibold text-emerald-600 shrink-0">
+                                    Vinculado
+                                  </span>
+                                ) : selected ? (
+                                  <Check className="w-4 h-4 text-violet-600 shrink-0" />
+                                ) : null}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={linkNotes}
+                          onChange={(e) => setLinkNotes(e.target.value)}
+                          placeholder="Observação do vínculo (opcional)..."
+                          className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                        />
+                        <button
+                          type="submit"
+                          disabled={saving || !selectedLinkItem}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold shrink-0"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                          {saving ? 'Vinculando...' : 'Vincular à Ata'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </>
               )}
             </div>
           </div>
