@@ -1853,6 +1853,7 @@ export class AccreditationService {
 
 @ApiTags('Acreditação (ONA & Manuais)')
 @ApiBearerAuth()
+@Roles('ADMIN', 'GESTOR', 'AUDITOR')
 @Controller('accreditation')
 export class AccreditationController {
   constructor(@Inject(AccreditationService) private readonly service: AccreditationService) {}
@@ -1884,14 +1885,14 @@ export class AccreditationController {
   }
 
   @Post('manuals')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Cadastrar novo manual de acreditação' })
   createManual(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createManual(body, user);
   }
 
   @Patch('manuals/:id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar dados do manual de acreditação' })
   updateManual(
     @Param('id') id: string,
@@ -1910,7 +1911,7 @@ export class AccreditationController {
 
   // Seções
   @Post('manuals/:id/sections')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Cadastrar nova seção no manual de acreditação' })
   addSection(
     @Param('id') id: string,
@@ -1921,7 +1922,7 @@ export class AccreditationController {
   }
 
   @Patch('manuals/:id/sections/:sectionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar seção do manual de acreditação' })
   updateSection(
     @Param('id') id: string,
@@ -1933,7 +1934,7 @@ export class AccreditationController {
   }
 
   @Delete('manuals/:id/sections/:sectionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Excluir seção do manual de acreditação' })
   deleteSection(
     @Param('id') id: string,
@@ -1945,7 +1946,7 @@ export class AccreditationController {
 
   // Requisitos
   @Post('manuals/:id/requirements')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Cadastrar requisito dentro de uma seção do manual' })
   addRequirement(
     @Param('id') id: string,
@@ -1956,7 +1957,7 @@ export class AccreditationController {
   }
 
   @Patch('manuals/:id/requirements/:reqId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar requisito ou registrar avaliação de pré-auditoria' })
   updateRequirement(
     @Param('id') id: string,
@@ -1968,7 +1969,7 @@ export class AccreditationController {
   }
 
   @Delete('manuals/:id/requirements/:reqId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Excluir requisito do manual' })
   deleteRequirement(
     @Param('id') id: string,
@@ -1980,7 +1981,7 @@ export class AccreditationController {
 
   // Evidências
   @Post('manuals/:id/requirements/:reqId/evidences')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Vincular evidência do sistema (ou externa) a um requisito' })
   addEvidence(
     @Param('id') id: string,
@@ -1992,7 +1993,7 @@ export class AccreditationController {
   }
 
   @Delete('manuals/:id/requirements/:reqId/evidences/:evidenceId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Desvincular evidência de um requisito' })
   deleteEvidence(
     @Param('id') id: string,
@@ -2546,6 +2547,7 @@ export class MeetingMinutesService {
 
 @ApiTags('Atas de Reunião (Acreditação)')
 @ApiBearerAuth()
+@Roles('ADMIN', 'GESTOR', 'AUDITOR')
 @Controller('meeting-minutes')
 export class MeetingMinutesController {
   constructor(@Inject(MeetingMinutesService) private readonly service: MeetingMinutesService) {}
@@ -2577,28 +2579,28 @@ export class MeetingMinutesController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Registrar nova ata de reunião' })
   create(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createMinute(body, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar ata de reunião' })
   update(@Param('id') id: string, @Body() body: any) {
     return this.service.updateMinute(id, body);
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Excluir ata de reunião' })
   remove(@Param('id') id: string) {
     return this.service.deleteMinute(id);
   }
 
   @Post(':id/links')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Vincular ata a um requisito de acreditação ou qualquer registro do sistema',
   })
@@ -2607,7 +2609,7 @@ export class MeetingMinutesController {
   }
 
   @Delete(':id/links/:linkId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remover vínculo da ata' })
   removeLink(
     @Param('id') id: string,

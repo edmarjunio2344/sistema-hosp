@@ -1941,14 +1941,14 @@ export class ProcessMappingController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Cadastra novo mapeamento de processo para um setor' })
   create(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.create(body, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza dados do processo e/ou salva o fluxograma' })
   update(@Param('id') id: string, @Body() body: any) {
     return this.service.update(id, body);
@@ -1962,7 +1962,7 @@ export class ProcessMappingController {
   }
 
   @Post(':id/generate-flowchart-from-sipoc')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Gera esboço de fluxograma a partir das macroetapas (P) do SIPOC',
   })
@@ -1971,7 +1971,7 @@ export class ProcessMappingController {
   }
 
   @Post(':id/generate-activities')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Gera ou sincroniza atividades automaticamente a partir das etapas do fluxograma',
   })
@@ -1980,14 +1980,14 @@ export class ProcessMappingController {
   }
 
   @Post(':id/activities')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Cria uma nova atividade no processo' })
   createActivity(@Param('id') id: string, @Body() body: any) {
     return this.service.createActivity(id, body);
   }
 
   @Patch(':id/activities/:activityId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza uma atividade do processo' })
   updateActivity(
     @Param('id') id: string,
@@ -1998,14 +1998,14 @@ export class ProcessMappingController {
   }
 
   @Delete(':id/activities/:activityId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove uma atividade do processo' })
   deleteActivity(@Param('id') id: string, @Param('activityId') activityId: string) {
     return this.service.deleteActivity(id, activityId);
   }
 
   @Post(':id/activities/:activityId/risks')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Mapeia um risco vinculado a uma atividade' })
   createRisk(
     @Param('id') id: string,
@@ -2016,7 +2016,7 @@ export class ProcessMappingController {
   }
 
   @Patch(':id/risks/:riskId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza um risco mapeado' })
   updateRisk(
     @Param('id') id: string,
@@ -2027,7 +2027,7 @@ export class ProcessMappingController {
   }
 
   @Delete(':id/risks/:riskId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove um risco mapeado' })
   deleteRisk(@Param('id') id: string, @Param('riskId') riskId: string) {
     return this.service.deleteRisk(id, riskId);
@@ -2035,14 +2035,14 @@ export class ProcessMappingController {
 
   // --- Indicadores (KPIs) ---
   @Post(':id/indicators')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Adiciona um indicador (KPI) relacionado ao processo' })
   createIndicator(@Param('id') id: string, @Body() body: any) {
     return this.service.createIndicator(id, body);
   }
 
   @Patch(':id/indicators/:indicatorId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza um indicador do processo' })
   updateIndicator(
     @Param('id') id: string,
@@ -2053,7 +2053,7 @@ export class ProcessMappingController {
   }
 
   @Delete(':id/indicators/:indicatorId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove um indicador do processo' })
   deleteIndicator(
     @Param('id') id: string,
@@ -2063,7 +2063,7 @@ export class ProcessMappingController {
   }
 
   @Post(':id/indicators/:indicatorId/measurements')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Registra uma medição periódica para o indicador' })
   addMeasurement(
     @Param('id') id: string,
@@ -2075,7 +2075,7 @@ export class ProcessMappingController {
   }
 
   @Patch(':id/measurements/:measurementId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza análise, causa, ação e responsável de uma medição' })
   updateMeasurement(
     @Param('id') id: string,
@@ -2086,7 +2086,7 @@ export class ProcessMappingController {
   }
 
   @Delete(':id/measurements/:measurementId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove uma medição de indicador' })
   deleteMeasurement(
     @Param('id') id: string,
@@ -2097,7 +2097,7 @@ export class ProcessMappingController {
 
   // --- POPs e Documentos ---
   @Post(':id/documents')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -2115,7 +2115,7 @@ export class ProcessMappingController {
   }
 
   @Patch(':id/documents/:documentId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza metadados (versão, status, validade) de um documento' })
   updateDocument(
     @Param('id') id: string,
@@ -2126,7 +2126,7 @@ export class ProcessMappingController {
   }
 
   @Delete(':id/documents/:documentId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove um POP ou documento do processo' })
   deleteDocument(
     @Param('id') id: string,

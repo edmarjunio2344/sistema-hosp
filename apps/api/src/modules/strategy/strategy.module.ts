@@ -1859,6 +1859,7 @@ export class StrategyService {
 
 @ApiTags('Planejamento Estratégico')
 @ApiBearerAuth()
+@Roles('ADMIN', 'GESTOR', 'AUDITOR')
 @Controller('strategic-plans')
 export class StrategyController {
   constructor(@Inject(StrategyService) private readonly service: StrategyService) {}
@@ -1876,14 +1877,14 @@ export class StrategyController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Criar planejamento estratégico' })
   create(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createPlan(body, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar dados gerais do planejamento estratégico' })
   update(@Param('id') id: string, @Body() body: any) {
     return this.service.updatePlan(id, body);
@@ -1898,14 +1899,14 @@ export class StrategyController {
 
   // Participantes
   @Post(':id/participants')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Adicionar participante ao planejamento' })
   addParticipant(@Param('id') id: string, @Body() body: any) {
     return this.service.addParticipant(id, body);
   }
 
   @Patch(':id/participants/:participantId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar participante do planejamento' })
   updateParticipant(
     @Param('id') id: string,
@@ -1916,7 +1917,7 @@ export class StrategyController {
   }
 
   @Delete(':id/participants/:participantId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remover participante do planejamento' })
   deleteParticipant(@Param('id') id: string, @Param('participantId') participantId: string) {
     return this.service.deleteParticipant(id, participantId);
@@ -1924,21 +1925,21 @@ export class StrategyController {
 
   // Matriz SWOT
   @Post(':id/swot')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Adicionar item na Matriz SWOT' })
   addSwot(@Param('id') id: string, @Body() body: any) {
     return this.service.addSwotItem(id, body);
   }
 
   @Patch(':id/swot/:swotId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar item da Matriz SWOT' })
   updateSwot(@Param('id') id: string, @Param('swotId') swotId: string, @Body() body: any) {
     return this.service.updateSwotItem(id, swotId, body);
   }
 
   @Delete(':id/swot/:swotId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remover item da Matriz SWOT' })
   deleteSwot(@Param('id') id: string, @Param('swotId') swotId: string) {
     return this.service.deleteSwotItem(id, swotId);
@@ -1946,14 +1947,14 @@ export class StrategyController {
 
   // Objetivos (BSC)
   @Post(':id/objectives')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Adicionar objetivo estratégico com perspectiva BSC' })
   addObjective(@Param('id') id: string, @Body() body: any) {
     return this.service.addObjective(id, body);
   }
 
   @Patch(':id/objectives/:objectiveId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar objetivo estratégico' })
   updateObjective(
     @Param('id') id: string,
@@ -1964,7 +1965,7 @@ export class StrategyController {
   }
 
   @Delete(':id/objectives/:objectiveId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remover objetivo estratégico' })
   deleteObjective(@Param('id') id: string, @Param('objectiveId') objectiveId: string) {
     return this.service.deleteObjective(id, objectiveId);
@@ -1972,7 +1973,7 @@ export class StrategyController {
 
   // Planos de Ação
   @Post(':id/objectives/:objectiveId/actions')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Adicionar plano de ação vinculado a um objetivo' })
   addAction(
     @Param('id') id: string,
@@ -1984,7 +1985,7 @@ export class StrategyController {
   }
 
   @Patch(':id/actions/:actionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar plano de ação' })
   updateAction(
     @Param('id') id: string,
@@ -1996,7 +1997,7 @@ export class StrategyController {
   }
 
   @Delete(':id/actions/:actionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remover plano de ação' })
   deleteAction(@Param('id') id: string, @Param('actionId') actionId: string) {
     return this.service.deleteActionPlan(id, actionId);
@@ -2005,6 +2006,7 @@ export class StrategyController {
 
 @ApiTags('Planos de Ação Estratégicos')
 @ApiBearerAuth()
+@Roles('ADMIN', 'GESTOR', 'AUDITOR')
 @Controller('strategic-actions')
 export class StrategicActionsController {
   constructor(@Inject(StrategyService) private readonly service: StrategyService) {}
@@ -2044,14 +2046,14 @@ export class StrategicActionsController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Criar novo plano de ação (vinculado a planejamento ou independente)' })
   create(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createStandaloneAction(body, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualizar plano de ação' })
   update(
     @Param('id') id: string,
@@ -2062,7 +2064,7 @@ export class StrategicActionsController {
   }
 
   @Post(':id/updates')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Registrar acompanhamento / check-in de monitoramento do plano de ação' })
   addUpdate(
     @Param('id') id: string,
@@ -2073,7 +2075,7 @@ export class StrategicActionsController {
   }
 
   @Delete(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Excluir plano de ação' })
   remove(@Param('id') id: string) {
     return this.service.deleteStandaloneAction(id);

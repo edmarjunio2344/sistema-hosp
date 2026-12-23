@@ -1268,6 +1268,7 @@ export class OmbudsmanService {
 
 @ApiTags('Qualidade — Ouvidoria (Manifestações de Pacientes)')
 @ApiBearerAuth()
+@Roles('ADMIN', 'GESTOR', 'AUDITOR')
 @Controller('quality-ombudsman')
 export class OmbudsmanController {
   constructor(
@@ -1302,14 +1303,14 @@ export class OmbudsmanController {
   }
 
   @Post()
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Qualidade registra nova manifestação vinculada a um processo' })
   create(@Body() body: any, @CurrentUser() user: AuthenticatedUser) {
     return this.service.create(body, user);
   }
 
   @Patch(':id')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Qualidade edita dados cadastrais e vínculo de processo' })
   update(
     @Param('id') id: string,
@@ -1320,7 +1321,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/forward')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Qualidade encaminha a manifestação para análise de um setor' })
   forward(
     @Param('id') id: string,
@@ -1331,7 +1332,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/sector-analysis')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Setor registra sua análise/parecer sobre a manifestação' })
   sectorAnalysis(
     @Param('id') id: string,
@@ -1342,7 +1343,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/actions')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Gera uma ação vinculada à manifestação da Ouvidoria' })
   createAction(
     @Param('id') id: string,
@@ -1353,7 +1354,7 @@ export class OmbudsmanController {
   }
 
   @Patch(':id/actions/:actionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Atualiza status ou dados de uma ação da Ouvidoria' })
   updateAction(
     @Param('id') id: string,
@@ -1365,7 +1366,7 @@ export class OmbudsmanController {
   }
 
   @Delete(':id/actions/:actionId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove uma ação da Ouvidoria' })
   deleteAction(
     @Param('id') id: string,
@@ -1376,7 +1377,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/contacts')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Registra contato / devolutiva realizada com o paciente' })
   addContact(
     @Param('id') id: string,
@@ -1387,7 +1388,7 @@ export class OmbudsmanController {
   }
 
   @Delete(':id/contacts/:contactId')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Remove um registro de contato com o paciente' })
   deleteContact(
     @Param('id') id: string,
@@ -1398,7 +1399,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/close')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({
     summary: 'Conclui a manifestação (exige processo vinculado, ao menos 1 ação e 1 contato com o paciente)',
   })
@@ -1411,7 +1412,7 @@ export class OmbudsmanController {
   }
 
   @Post(':id/reopen')
-  @Roles('ADMIN', 'GESTOR', 'FUNCIONARIO')
+  @Roles('ADMIN', 'GESTOR')
   @ApiOperation({ summary: 'Reabre uma manifestação concluída' })
   reopen(
     @Param('id') id: string,

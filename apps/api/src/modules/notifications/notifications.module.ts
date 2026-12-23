@@ -273,7 +273,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       if (!isQuality && user.role !== 'AUDITOR') {
         rncParams.push(user.id);
         const uIdx = rncParams.length;
-        if (allowedDepts.length > 0) {
+        if (user.role === 'FUNCIONARIO') {
+          // Colaborador só é notificado das RNCs que ele mesmo abriu ou que foram atribuídas a ele
+          rncSql += ` AND (qr.responsible_user_id = $${uIdx} OR qr.reporter_id = $${uIdx} OR qr.anonymous_creator_id = $${uIdx})`;
+        } else if (allowedDepts.length > 0) {
           rncParams.push(allowedDepts);
           rncSql += ` AND (qr.responsible_user_id = $${uIdx} OR qr.target_department_id = ANY($${rncParams.length}::uuid[]))`;
         } else {
@@ -301,45 +304,47 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       // ignora se migração 005 não aplicada
     }
 
-    // 2. Manifestações da Ouvidoria pendentes
-    try {
-      let ombSql = `
-        SELECT o.id, o.code, o.title, o.stage, o.response_due_date, o.created_at,
-               d.name AS department_name
-        FROM quality_ombudsman_records o
-        LEFT JOIN departments d ON d.id = o.department_id
-        WHERE o.stage <> 'CONCLUIDA'
-      `;
-      const ombParams: unknown[] = [];
-      if (!isQuality && user.role !== 'AUDITOR') {
-        ombParams.push(user.id);
-        const uIdx = ombParams.length;
-        if (allowedDepts.length > 0) {
-          ombParams.push(allowedDepts);
-          ombSql += ` AND (o.responsible_user_id = $${uIdx} OR o.department_id = ANY($${ombParams.length}::uuid[]))`;
-        } else {
-          ombSql += ` AND o.responsible_user_id = $${uIdx}`;
+    // 2. Manifestações da Ouvidoria pendentes (Colaborador não acessa Ouvidoria)
+    if (user.role !== 'FUNCIONARIO' || isQuality) {
+      try {
+        let ombSql = `
+          SELECT o.id, o.code, o.title, o.stage, o.response_due_date, o.created_at,
+                 d.name AS department_name
+          FROM quality_ombudsman_records o
+          LEFT JOIN departments d ON d.id = o.department_id
+          WHERE o.stage <> 'CONCLUIDA'
+        `;
+        const ombParams: unknown[] = [];
+        if (!isQuality && user.role !== 'AUDITOR') {
+          ombParams.push(user.id);
+          const uIdx = ombParams.length;
+          if (allowedDepts.length > 0) {
+            ombParams.push(allowedDepts);
+            ombSql += ` AND (o.responsible_user_id = $${uIdx} OR o.department_id = ANY($${ombParams.length}::uuid[]))`;
+          } else {
+            ombSql += ` AND o.responsible_user_id = $${uIdx}`;
+          }
         }
+        ombSql += ' ORDER BY o.created_at DESC LIMIT 30';
+        const ombRes = await this.db.query<any>(ombSql, ombParams);
+        pendingOmbudsmanCount = ombRes.rows.length;
+        for (const o of ombRes.rows) {
+          items.push({
+            kind: 'OMBUDSMAN',
+            id: o.id,
+            code: o.code,
+            title: o.title,
+            stage: o.stage,
+            stageLabel: OMBUDSMAN_STAGE_LABELS[o.stage as OmbudsmanStage] || o.stage,
+            departmentName: o.department_name || null,
+            dueDate: o.response_due_date ? new Date(o.response_due_date).toISOString() : null,
+            linkUrl: `/quality/ombudsman/${o.id}`,
+            createdAt: new Date(o.created_at).toISOString(),
+          });
+        }
+      } catch {
+        // ignora se migração 011 não aplicada
       }
-      ombSql += ' ORDER BY o.created_at DESC LIMIT 30';
-      const ombRes = await this.db.query<any>(ombSql, ombParams);
-      pendingOmbudsmanCount = ombRes.rows.length;
-      for (const o of ombRes.rows) {
-        items.push({
-          kind: 'OMBUDSMAN',
-          id: o.id,
-          code: o.code,
-          title: o.title,
-          stage: o.stage,
-          stageLabel: OMBUDSMAN_STAGE_LABELS[o.stage as OmbudsmanStage] || o.stage,
-          departmentName: o.department_name || null,
-          dueDate: o.response_due_date ? new Date(o.response_due_date).toISOString() : null,
-          linkUrl: `/quality/ombudsman/${o.id}`,
-          createdAt: new Date(o.created_at).toISOString(),
-        });
-      }
-    } catch {
-      // ignora se migração 011 não aplicada
     }
 
     items.sort(

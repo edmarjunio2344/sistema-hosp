@@ -44,6 +44,14 @@ const ProtectedRoutes: React.FC = () => {
   return <AppLayout />;
 };
 
+const ManagerOrAuditorRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  if (!user || user.role === 'FUNCIONARIO') {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
@@ -60,20 +68,20 @@ export const App: React.FC = () => {
               <Route path="/quality/processes" element={<ProcessMappingPage />} />
               <Route path="/quality/processes/:id" element={<ProcessDetailPage />} />
               <Route path="/quality/documents" element={<QualityDocumentsPage />} />
-              <Route path="/quality/ombudsman" element={<OmbudsmanPage />} />
-              <Route path="/quality/ombudsman/:id" element={<OmbudsmanDetailPage />} />
+              <Route path="/quality/ombudsman" element={<ManagerOrAuditorRoute><OmbudsmanPage /></ManagerOrAuditorRoute>} />
+              <Route path="/quality/ombudsman/:id" element={<ManagerOrAuditorRoute><OmbudsmanDetailPage /></ManagerOrAuditorRoute>} />
               <Route path="/quality" element={<QualityPage />} />
               <Route path="/quality/:id" element={<QualityDetailPage />} />
 
               {/* Planejamento Estratégico */}
-              <Route path="/strategy/plans" element={<StrategicPlansPage />} />
-              <Route path="/strategy/plans/:id" element={<StrategicPlanDetailPage />} />
-              <Route path="/strategy/actions" element={<StrategicActionsPage />} />
+              <Route path="/strategy/plans" element={<ManagerOrAuditorRoute><StrategicPlansPage /></ManagerOrAuditorRoute>} />
+              <Route path="/strategy/plans/:id" element={<ManagerOrAuditorRoute><StrategicPlanDetailPage /></ManagerOrAuditorRoute>} />
+              <Route path="/strategy/actions" element={<ManagerOrAuditorRoute><StrategicActionsPage /></ManagerOrAuditorRoute>} />
 
               {/* Acreditação (ONA & Manuais) */}
-              <Route path="/accreditation" element={<AccreditationPage />} />
-              <Route path="/accreditation/minutes" element={<MeetingMinutesPage />} />
-              <Route path="/accreditation/:id" element={<AccreditationDetailPage />} />
+              <Route path="/accreditation" element={<ManagerOrAuditorRoute><AccreditationPage /></ManagerOrAuditorRoute>} />
+              <Route path="/accreditation/minutes" element={<ManagerOrAuditorRoute><MeetingMinutesPage /></ManagerOrAuditorRoute>} />
+              <Route path="/accreditation/:id" element={<ManagerOrAuditorRoute><AccreditationDetailPage /></ManagerOrAuditorRoute>} />
 
               {/* Gestão de Informações */}
               <Route path="/demands" element={<DemandsPage />} />
