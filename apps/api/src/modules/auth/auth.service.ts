@@ -76,7 +76,10 @@ export class AuthService {
     const accessToken = this.signAccessToken(user);
     const rawRefreshToken = randomBytes(48).toString('hex');
     const tokenHash = sha256Hex(rawRefreshToken);
-    const days = Number(process.env.JWT_REFRESH_EXPIRES_DAYS || 7);
+    const days =
+      meta.originSurface === 'EXTENSION'
+        ? Number(process.env.JWT_EXTENSION_REFRESH_EXPIRES_DAYS || 365)
+        : Number(process.env.JWT_REFRESH_EXPIRES_DAYS || 7);
 
     await this.db.query(
       `INSERT INTO refresh_tokens (user_id, token_hash, ip_address, user_agent, origin_surface, expires_at)
@@ -441,7 +444,7 @@ export class AuthService {
     const tokenHash = sha256Hex(rawRefreshToken);
 
     const res = await this.db.query<any>(
-      `SELECT rt.id AS rt_id, u.*, d.name AS department_name
+      `SELECT rt.id AS rt_id, rt.origin_surface AS rt_origin_surface, u.*, d.name AS department_name
        FROM refresh_tokens rt
        JOIN users u ON u.id = rt.user_id
        LEFT JOIN departments d ON d.id = u.department_id
@@ -458,7 +461,28 @@ export class AuthService {
     }
 
     const row = res.rows[0];
-    // Rotação imediata do refresh token usado
+
+    // Sessão persistente da Extensão Chrome: estende a validade (365d) mantendo o mesmo
+    // refreshToken ativo para sobreviver a reinícios do navegador/PC e chamadas concorrentes
+    if (row.rt_origin_surface === 'EXTENSION' || meta.originSurface === 'EXTENSION') {
+      const extDays = Number(process.env.JWT_EXTENSION_REFRESH_EXPIRES_DAYS || 365);
+      await this.db.query(
+        `UPDATE refresh_tokens
+         SET expires_at = clock_timestamp() + ($1 || ' days')::interval
+         WHERE id = $2`,
+        [String(extDays), row.rt_id],
+      );
+      const accessToken = this.signAccessToken(row);
+      const me = await this.getMe(row.id);
+      return {
+        requiresTwoFactor: false as const,
+        accessToken,
+        refreshToken: rawRefreshToken,
+        user: me.user,
+      };
+    }
+
+    // Rotação imediata do refresh token usado (sessão Web)
     await this.db.query(
       'UPDATE refresh_tokens SET revoked_at = clock_timestamp() WHERE id = $1',
       [row.rt_id],
@@ -481,6 +505,43 @@ export class AuthService {
       action: 'LOGOUT',
     });
     return { loggedOut: true };
+  }
+
+  async issueExtensionSession(userId: string, meta: AuthRequestMeta) {
+    const res = await this.db.query<any>(
+      `SELECT u.*, d.name AS department_name
+       FROM users u
+       LEFT JOIN departments d ON d.id = u.department_id
+       WHERE u.id = $1 AND u.is_active = true
+       LIMIT 1`,
+      [userId],
+    );
+    const user = res.rows[0];
+    if (!user) {
+      throw new UnauthorizedException('Usuário inválido ou inativo.');
+    }
+
+    const session = await this.issueSessionTokens(user, {
+      ...meta,
+      originSurface: 'EXTENSION',
+    });
+
+    await this.auditService.record({
+      entityType: 'AUTH',
+      entityId: user.id,
+      action: 'EXTENSION_SESSION_SYNCED',
+      newValues: { email: user.email, originSurface: 'EXTENSION' },
+      actorOverride: {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        originSurface: 'EXTENSION',
+      },
+    });
+
+    return session;
   }
 
   async getMe(userId: string) {

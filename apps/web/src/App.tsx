@@ -28,6 +28,9 @@ import { StrategicActionsPage } from './pages/StrategicActionsPage';
 import { AccreditationPage } from './pages/AccreditationPage';
 import { AccreditationDetailPage } from './pages/AccreditationDetailPage';
 import { MeetingMinutesPage } from './pages/MeetingMinutesPage';
+import { TasksPage } from './pages/TasksPage';
+import { TaskDetailPage } from './pages/TaskDetailPage';
+import { TasksExecutivePage } from './pages/TasksExecutivePage';
 
 const ProtectedRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -63,6 +66,18 @@ export const App: React.FC = () => {
             <Route element={<ProtectedRoutes />}>
               {/* Tela Inicial (Hub dos Módulos) */}
               <Route path="/" element={<HomePage />} />
+
+              {/* Módulo de Tarefas */}
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route
+                path="/tasks/executive"
+                element={
+                  <ManagerOrAuditorRoute>
+                    <TasksExecutivePage />
+                  </ManagerOrAuditorRoute>
+                }
+              />
+              <Route path="/tasks/:id" element={<TaskDetailPage />} />
 
               {/* Módulo de Qualidade */}
               <Route path="/quality/processes" element={<ProcessMappingPage />} />

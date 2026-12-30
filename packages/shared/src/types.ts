@@ -44,6 +44,10 @@ import {
   StrategicObjectiveStatus,
   StrategicPlanStatus,
   SwotQuadrant,
+  TaskPriority,
+  TaskRulerStage,
+  TaskStatus,
+  TaskUpdateEventType,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -355,7 +359,19 @@ export interface TrainingAcknowledgmentDto {
 
 export interface NotificationDto {
   id: string;
-  type: 'DUE_SOON' | 'OVERDUE' | 'ASSIGNED' | 'COMMENTED' | 'TRAINING_PUBLISHED';
+  type:
+    | 'DUE_SOON'
+    | 'OVERDUE'
+    | 'ASSIGNED'
+    | 'COMMENTED'
+    | 'TRAINING_PUBLISHED'
+    | 'TASK_DELEGATED'
+    | 'TASK_DUE_48H'
+    | 'TASK_DUE_TODAY'
+    | 'TASK_OVERDUE_1D'
+    | 'TASK_OVERDUE_3D'
+    | 'TASK_VALIDATION_REQUESTED'
+    | 'TASK_DAILY_DIGEST';
   title: string;
   body: string;
   linkUrl: string | null;
@@ -365,7 +381,7 @@ export interface NotificationDto {
 }
 
 export interface PendingQualityAlertItemDto {
-  kind: 'RNC' | 'OMBUDSMAN';
+  kind: 'RNC' | 'OMBUDSMAN' | 'TASK';
   id: string;
   code: string;
   title: string;
@@ -381,6 +397,7 @@ export interface PendingNotificationsSummaryDto {
   totalPending: number;
   pendingRncCount: number;
   pendingOmbudsmanCount: number;
+  pendingTasksCount: number;
   items: PendingQualityAlertItemDto[];
 }
 
@@ -1097,5 +1114,78 @@ export interface MeetingLinkCatalogItemDto {
   entityTitle: string;
   subtitle: string | null;
   entityUrl: string;
+}
+
+// ============================================================================
+// MÓDULO DE TAREFAS (DELEGAÇÃO, RÉGUA AUTOMÁTICA DE COBRANÇA E RESUMO 7H)
+// ============================================================================
+export interface TaskSummaryDto {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  progressPercent: number;
+  targetScope: 'SECTOR' | 'USER';
+  departmentId: string | null;
+  departmentName: string | null;
+  requesterId: string;
+  requesterName: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  handledById: string | null;
+  handledByName: string | null;
+  superiorManagerId: string | null;
+  superiorManagerName: string | null;
+  dueDate: string;
+  deliveredAt: string | null;
+  deliveryNotes: string | null;
+  validatedAt: string | null;
+  validatedById: string | null;
+  validatedByName: string | null;
+  validationNotes: string | null;
+  isOverdue: boolean;
+  overdueDays: number;
+  isDueToday: boolean;
+  isDueSoon48h: boolean;
+  updatesCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskUpdateDto {
+  id: string;
+  taskId: string;
+  eventType: TaskUpdateEventType;
+  authorId: string | null;
+  authorName: string;
+  message: string;
+  previousStatus: TaskStatus | null;
+  newStatus: TaskStatus | null;
+  progressPercent: number | null;
+  rulerStage: TaskRulerStage | null;
+  createdAt: string;
+}
+
+export interface TaskDetailDto extends TaskSummaryDto {
+  updates: TaskUpdateDto[];
+  triggeredRulerStages: TaskRulerStage[];
+}
+
+export interface TaskExecutiveSummaryDto {
+  generatedAt: string;
+  scheduledDigestHour: string;
+  totalActive: number;
+  overdueCount: number;
+  criticalCount: number;
+  dueTodayCount: number;
+  awaitingValidationCount: number;
+  completedCount: number;
+  overdueTasks: TaskSummaryDto[];
+  criticalTasks: TaskSummaryDto[];
+  dueTodayTasks: TaskSummaryDto[];
+  awaitingValidationTasks: TaskSummaryDto[];
+  recentRulerEvents: Array<TaskUpdateDto & { taskCode: string; taskTitle: string }>;
 }
 

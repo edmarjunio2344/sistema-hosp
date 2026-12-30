@@ -137,6 +137,25 @@ export class AuthController {
     return this.authService.logout(token, user.id);
   }
 
+  @Post('extension-session')
+  @HttpCode(200)
+  @AllowAuditorPost()
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Emite sessão dedicada da Extensão Chrome a partir de uma sessão Web autenticada',
+  })
+  async extensionSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: any,
+  ) {
+    return this.authService.issueExtensionSession(user.id, {
+      ipAddress: extractClientIp(req),
+      userAgent: String(req.headers['user-agent'] || 'unknown'),
+      originSurface: 'EXTENSION',
+    });
+  }
+
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Retorna dados do usuário autenticado' })

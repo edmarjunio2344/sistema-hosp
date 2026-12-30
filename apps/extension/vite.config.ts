@@ -17,11 +17,14 @@ export default defineConfig({
       input: {
         popup: path.resolve(__dirname, 'popup.html'),
         sidepanel: path.resolve(__dirname, 'sidepanel.html'),
+        alert: path.resolve(__dirname, 'alert.html'),
         background: path.resolve(__dirname, 'src/background/service-worker.ts'),
+        'content-bridge': path.resolve(__dirname, 'src/content/auth-bridge.ts'),
       },
       output: {
         entryFileNames: (chunkInfo) => {
           if (chunkInfo.name === 'background') return 'background.js';
+          if (chunkInfo.name === 'content-bridge') return 'content-bridge.js';
           return 'assets/[name]-[hash].js';
         },
         chunkFileNames: 'assets/[name]-[hash].js',

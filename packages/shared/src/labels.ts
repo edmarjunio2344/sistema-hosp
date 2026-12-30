@@ -41,6 +41,10 @@ import {
   StrategicObjectiveStatus,
   StrategicPlanStatus,
   SwotQuadrant,
+  TaskPriority,
+  TaskRulerStage,
+  TaskStatus,
+  TaskUpdateEventType,
   TrainingLevel,
   TrainingVersionStatus,
   UserRole,
@@ -426,4 +430,41 @@ export const ACCREDITATION_LOG_EVENT_LABELS: Record<AccreditationLogEventType, s
   PRE_AUDITORIA_AVALIADA: 'Pré-Auditoria Avaliada',
   EVIDENCIA_VINCULADA: 'Evidência Vinculada',
   EVIDENCIA_REMOVIDA: 'Evidência Removida',
+};
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  BAIXA: 'Baixa',
+  MEDIA: 'Média',
+  ALTA: 'Alta',
+  CRITICA: 'Crítica',
+};
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  ABERTA: 'Aberta',
+  EM_ANDAMENTO: 'Em Andamento',
+  AGUARDANDO_VALIDACAO: 'Aguardando Validação',
+  CONCLUIDA: 'Concluída',
+  CANCELADA: 'Cancelada',
+};
+
+export const TASK_UPDATE_EVENT_LABELS: Record<TaskUpdateEventType, string> = {
+  CRIACAO: 'Tarefa Delegada',
+  ASSUMIDA: 'Tratamento Assumido',
+  COMENTARIO: 'Acompanhamento',
+  STATUS_ALTERADO: 'Status Alterado',
+  PROGRESSO_ALTERADO: 'Progresso Atualizado',
+  ENTREGA: 'Entrega Enviada p/ Validação',
+  VALIDACAO_APROVADA: 'Validação Aprovada',
+  VALIDACAO_DEVOLVIDA: 'Devolvida para Ajuste',
+  REATRIBUICAO: 'Responsável Alterado',
+  COBRANCA_AUTOMATICA: 'Régua Automática',
+};
+
+export const TASK_RULER_STAGE_LABELS: Record<TaskRulerStage, string> = {
+  DELEGATED: 'Ao delegar — Notificar o responsável',
+  DUE_48H: '48 horas antes — Lembrar do vencimento',
+  DUE_TODAY: 'No dia do prazo — Solicitar conclusão',
+  OVERDUE_1D: '1 dia de atraso — Cobrar o responsável',
+  OVERDUE_3D: '3 dias de atraso — Notificar o gestor superior',
+  DELIVERED_VALIDATION: 'Na entrega — Solicitar validação',
 };

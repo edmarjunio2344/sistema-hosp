@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'media',
-  content: ['./popup.html', './sidepanel.html', './src/**/*.{js,ts,jsx,tsx}'],
+  content: ['./popup.html', './sidepanel.html', './alert.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {

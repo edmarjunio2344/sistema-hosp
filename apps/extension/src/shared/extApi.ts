@@ -228,6 +228,70 @@ export async function getActiveTabInfo(): Promise<{
   });
 }
 
+export async function triggerNotificationCheck(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome?.runtime?.sendMessage) return;
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'TRIGGER_NOTIFICATION_CHECK' }, () => resolve());
+  });
+}
+
+export async function clearNotificationBadge(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome?.runtime?.sendMessage) return;
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: 'CLEAR_NOTIFICATION_BADGE' }, () => resolve());
+  });
+}
+
+export async function sendTestNotification(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome?.runtime?.sendMessage) {
+    throw new Error('Notificações nativas disponíveis apenas rodando como Extensão no Chrome.');
+  }
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ type: 'SEND_TEST_NOTIFICATION' }, (res: any) => {
+      if (res?.ok) resolve();
+      else reject(new Error(res?.error || 'Não foi possível exibir a notificação de teste.'));
+    });
+  });
+}
+
+export async function getDesktopNotificationsEnabled(): Promise<boolean> {
+  if (hasChromeStorage) {
+    const data = await chrome.storage.local.get(['desktopNotificationsEnabled']);
+    return data.desktopNotificationsEnabled !== false;
+  }
+  return localStorage.getItem('rdt_ext_desktop_notifs') !== 'false';
+}
+
+export async function setDesktopNotificationsEnabled(enabled: boolean): Promise<void> {
+  if (hasChromeStorage) {
+    await chrome.storage.local.set({ desktopNotificationsEnabled: enabled });
+  } else {
+    localStorage.setItem('rdt_ext_desktop_notifs', enabled ? 'true' : 'false');
+  }
+  if (enabled) {
+    await triggerNotificationCheck();
+  }
+}
+
+export async function getAutoPopupEnabled(): Promise<boolean> {
+  if (hasChromeStorage) {
+    const data = await chrome.storage.local.get(['autoPopupEnabled']);
+    return data.autoPopupEnabled !== false;
+  }
+  return localStorage.getItem('rdt_ext_auto_popup') !== 'false';
+}
+
+export async function setAutoPopupEnabled(enabled: boolean): Promise<void> {
+  if (hasChromeStorage) {
+    await chrome.storage.local.set({ autoPopupEnabled: enabled });
+  } else {
+    localStorage.setItem('rdt_ext_auto_popup', enabled ? 'true' : 'false');
+  }
+  if (enabled) {
+    await triggerNotificationCheck();
+  }
+}
+
 export function dataUrlToFile(dataUrl: string, filename: string): File {
   const [header, base64] = dataUrl.split(',');
   const mime = header.match(/:(.*?);/)?.[1] || 'image/png';

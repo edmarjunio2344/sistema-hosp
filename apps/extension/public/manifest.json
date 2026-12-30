@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Gestão de Comunicação",
   "short_name": "Gestão Com.",
-  "version": "1.1.0",
-  "description": "Gestão de Comunicação — Registre informações importantes com print em 1 clique, pesquise o histórico entre setores e consulte procedimentos.",
+  "version": "1.4.1",
+  "description": "Gestão de Comunicação e Qualidade — Registre informações com print em 1 clique, consulte procedimentos e receba notificações em segundo plano.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -24,6 +24,13 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content-bridge.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "permissions": [
     "activeTab",
     "tabs",

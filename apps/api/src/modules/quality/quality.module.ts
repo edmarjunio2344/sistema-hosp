@@ -66,6 +66,7 @@ export class QualityService {
 
   private async isQualityMember(user: AuthenticatedUser): Promise<boolean> {
     if (user.role === 'ADMIN') return true;
+    if (user.role === 'FUNCIONARIO' || user.role === 'AUDITOR') return false;
     const qId = await this.getQualityDepartmentId();
     if (!qId) return false;
     return getAllowedDepartmentIds(user).includes(qId);
@@ -413,11 +414,6 @@ export class QualityService {
     if (!dto.description?.trim() || dto.description.trim().length < 10) {
       throw new BadRequestException('Descreva o ocorrido com pelo menos 10 caracteres.');
     }
-    if (user.role === 'FUNCIONARIO' && !dto.isAnonymous) {
-      throw new ForbiddenException(
-        'Colaboradores podem registrar apenas Não Conformidades no modo anônimo.',
-      );
-    }
     const isAnon = Boolean(dto.isAnonymous);
 
     const created = await this.db.transaction(async (tx) => {
@@ -598,6 +594,11 @@ export class QualityService {
     },
     user: AuthenticatedUser,
   ): Promise<QualityRecordDetailDto> {
+    if (user.role === 'FUNCIONARIO' || user.role === 'AUDITOR') {
+      throw new ForbiddenException(
+        'Perfil Colaborador não pode realizar análise de causa raiz ou plano de ação; apenas abrir a RNC e acompanhar a evolução.',
+      );
+    }
     const cur = await this.db.query<any>('SELECT * FROM quality_records WHERE id = $1', [id]);
     if (cur.rows.length === 0) throw new NotFoundException('Registro não encontrado.');
     const prev = cur.rows[0];
@@ -769,11 +770,26 @@ export class QualityService {
     dto: { status: NcActionStatus; evidenceNotes?: string },
     user: AuthenticatedUser,
   ): Promise<QualityRecordDetailDto> {
+    if (user.role === 'FUNCIONARIO' || user.role === 'AUDITOR') {
+      throw new ForbiddenException(
+        'Perfil Colaborador não pode alterar ações do plano de ação; apenas acompanhar a evolução da RNC.',
+      );
+    }
     if (!NC_ACTION_STATUSES.includes(dto.status)) {
       throw new BadRequestException('Status de ação inválido.');
     }
     const cur = await this.db.query<any>('SELECT * FROM quality_records WHERE id = $1', [id]);
     if (cur.rows.length === 0) throw new NotFoundException('Registro não encontrado.');
+    const prev = cur.rows[0];
+    const isQuality = await this.isQualityMember(user);
+    const allowed = getAllowedDepartmentIds(user);
+    const canAct =
+      isQuality ||
+      prev.responsible_user_id === user.id ||
+      (prev.target_department_id && allowed.includes(prev.target_department_id));
+    if (!canAct) {
+      throw new ForbiddenException('Sem permissão para atualizar ações desta RNC.');
+    }
 
     await this.db.query(
       `UPDATE quality_action_plans
@@ -793,9 +809,23 @@ export class QualityService {
     dto: { executionNotes?: string; effectivenessDays?: number },
     user: AuthenticatedUser,
   ): Promise<QualityRecordDetailDto> {
+    if (user.role === 'FUNCIONARIO' || user.role === 'AUDITOR') {
+      throw new ForbiddenException(
+        'Perfil Colaborador não pode concluir execução de RNC; apenas acompanhar a evolução.',
+      );
+    }
     const cur = await this.db.query<any>('SELECT * FROM quality_records WHERE id = $1', [id]);
     if (cur.rows.length === 0) throw new NotFoundException('Registro não encontrado.');
     const prev = cur.rows[0];
+    const isQuality = await this.isQualityMember(user);
+    const allowed = getAllowedDepartmentIds(user);
+    const canExecute =
+      isQuality ||
+      prev.responsible_user_id === user.id ||
+      (prev.target_department_id && allowed.includes(prev.target_department_id));
+    if (!canExecute) {
+      throw new ForbiddenException('Sem permissão para concluir a execução desta RNC.');
+    }
 
     const effDays = Number(dto.effectivenessDays || 30);
     const effDue =
@@ -918,6 +948,19 @@ export class QualityService {
     const cur = await this.db.query<any>('SELECT * FROM quality_records WHERE id = $1', [id]);
     if (cur.rows.length === 0) throw new NotFoundException('Registro de Qualidade não encontrado.');
     const rec = cur.rows[0];
+
+    if (user.role === 'AUDITOR') {
+      throw new ForbiddenException('Perfil Auditor é somente leitura.');
+    }
+    if (user.role === 'FUNCIONARIO') {
+      const isCreator =
+        rec.reporter_id === user.id || rec.anonymous_creator_id === user.id;
+      if (stage !== 'ABERTURA' || !isCreator || rec.stage !== 'TRIAGEM_QUALIDADE') {
+        throw new ForbiddenException(
+          'Colaboradores podem anexar evidências apenas na abertura da própria RNC.',
+        );
+      }
+    }
 
     const ext = path.extname(file.originalname || '') || '.bin';
     const key = `quality/${id}/${randomUUID()}${ext}`;

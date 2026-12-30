@@ -20,6 +20,7 @@ import { QualityDocumentsModule } from './modules/quality/quality-documents.modu
 import { OmbudsmanModule } from './modules/quality/ombudsman.module';
 import { StrategyModule } from './modules/strategy/strategy.module';
 import { AccreditationModule } from './modules/accreditation/accreditation.module';
+import { TasksModule } from './modules/tasks/tasks.module';
 import { SeedService } from './database/seed.service';
 import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { AuditContextInterceptor } from './common/audit-context.interceptor';
@@ -51,6 +52,7 @@ import { AuditContextInterceptor } from './common/audit-context.interceptor';
     OmbudsmanModule,
     StrategyModule,
     AccreditationModule,
+    TasksModule,
   ],
   providers: [
     SeedService,

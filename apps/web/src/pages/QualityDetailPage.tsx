@@ -32,6 +32,7 @@ import {
 } from '@rdt/shared';
 import { apiFetch } from '../lib/api';
 import { formatDateBr, formatDateTimeBr } from '../lib/format';
+import { useAuth } from '../contexts/AuthContext';
 import { SearchableUserSelect } from '../components/SearchableUserSelect';
 
 interface DirectoryUser {
@@ -80,6 +81,8 @@ const ISHIKAWA_MS = [
 
 export const QualityDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const isReadOnlyEvolution = user?.role === 'FUNCIONARIO' || user?.role === 'AUDITOR';
   const [record, setRecord] = useState<QualityRecordDetailDto | null>(null);
   const [departments, setDepartments] = useState<DepartmentDto[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
@@ -454,6 +457,15 @@ export const QualityDetailPage: React.FC = () => {
         </div>
       )}
 
+      {user?.role === 'FUNCIONARIO' && (
+        <div className="px-4 py-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/70 text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+          <span>
+            <strong>Acompanhamento de evolução (Colaborador):</strong> você pode visualizar todas as etapas e registros realizados pela Qualidade e pelos setores responsáveis. As análises e execuções são preenchidas pelos gestores e pela Qualidade.
+          </span>
+        </div>
+      )}
+
       {/* Resumo da Abertura */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
         <h1 className="text-base font-bold">{record.title}</h1>
@@ -808,6 +820,43 @@ export const QualityDetailPage: React.FC = () => {
               <strong>Devolvida pela Qualidade para ajuste:</strong> {record.validationNotes}
             </div>
           )}
+          {isReadOnlyEvolution ? (
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-500 dark:text-slate-400">
+                Aguardando preenchimento da análise de causa raiz e plano de ação (5W2H) pelo setor responsável.
+              </p>
+              {record.rootCauseSummary && (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <div className="font-semibold text-slate-700 dark:text-slate-200">
+                    Último registro de causa raiz ({record.rootCauseMethod ? NC_ROOT_CAUSE_METHOD_LABELS[record.rootCauseMethod] : 'Análise'}):
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">{record.rootCauseSummary}</p>
+                </div>
+              )}
+              {record.actionPlans.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-slate-700 dark:text-slate-200">
+                    Ações registradas ({record.actionPlans.length}):
+                  </div>
+                  {record.actionPlans.map((ap, idx) => (
+                    <div
+                      key={ap.id}
+                      className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50"
+                    >
+                      <div className="font-semibold">
+                        {idx + 1}. {ap.whatAction}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {ap.whoName ? `Quem: ${ap.whoName} • ` : ''}
+                        {ap.whenDueDate ? `Prazo: ${formatDateBr(ap.whenDueDate)} • ` : ''}
+                        Status: {NC_ACTION_STATUS_LABELS[ap.status]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
           <form onSubmit={handleSubmitAnalysis} className="space-y-4 text-xs">
             <div>
               <label className="block font-semibold mb-1.5">Método de Análise de Causa Raiz</label>
@@ -1015,6 +1064,7 @@ export const QualityDetailPage: React.FC = () => {
               {busy ? 'Enviando...' : 'Enviar Análise & Plano 5W2H para Qualidade'}
             </button>
           </form>
+          )}
         </div>
       )}
 
@@ -1044,7 +1094,7 @@ export const QualityDetailPage: React.FC = () => {
                       {ap.whenDueDate ? `Prazo: ${formatDateBr(ap.whenDueDate)}` : ''}
                     </div>
                   </div>
-                  {record.stage === 'EM_EXECUCAO' ? (
+                  {record.stage === 'EM_EXECUCAO' && !isReadOnlyEvolution ? (
                     <select
                       value={ap.status}
                       disabled={busy}
@@ -1127,39 +1177,54 @@ export const QualityDetailPage: React.FC = () => {
       {record.stage === 'EM_EXECUCAO' && viewStep === 4 && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-900 space-y-3 text-xs">
           <h2 className="text-sm font-bold">Etapa 5 — Execução & Evidências de Conclusão</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="px-3 py-2 rounded-xl border border-dashed border-indigo-400 text-indigo-700 dark:text-indigo-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-950/30">
-              <Paperclip className="w-3.5 h-3.5" />
-              Anexar Evidência de Execução (foto, ata, POP)
-              <input
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleUploadEvidence(file, 'EXECUCAO');
-                  e.target.value = '';
-                }}
-              />
-            </label>
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Resumo da Execução</label>
-            <textarea
-              rows={2}
-              value={executionNotes}
-              onChange={(e) => setExecutionNotes(e.target.value)}
-              placeholder="Descreva o que foi executado e as evidências anexadas..."
-              className="w-full px-3 py-2 input-clean"
-            />
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleCompleteExecution}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
-          >
-            Concluir Execução & Enviar para Verificação de Eficácia
-          </button>
+          {isReadOnlyEvolution ? (
+            <div className="space-y-2 text-slate-500 dark:text-slate-400">
+              <p>
+                Plano de ação em execução pelo setor responsável. Acompanhe o andamento das ações, as evidências anexadas e a linha do tempo abaixo.
+              </p>
+              {record.executionNotes && (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200">
+                  <strong>Resumo da execução:</strong> {record.executionNotes}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="px-3 py-2 rounded-xl border border-dashed border-indigo-400 text-indigo-700 dark:text-indigo-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-950/30">
+                  <Paperclip className="w-3.5 h-3.5" />
+                  Anexar Evidência de Execução (foto, ata, POP)
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleUploadEvidence(file, 'EXECUCAO');
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Resumo da Execução</label>
+                <textarea
+                  rows={2}
+                  value={executionNotes}
+                  onChange={(e) => setExecutionNotes(e.target.value)}
+                  placeholder="Descreva o que foi executado e as evidências anexadas..."
+                  className="w-full px-3 py-2 input-clean"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleCompleteExecution}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+              >
+                Concluir Execução & Enviar para Verificação de Eficácia
+              </button>
+            </>
+          )}
         </div>
       )}
 

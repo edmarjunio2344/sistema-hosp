@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
+  BellRing,
   BookOpen,
   Camera,
   CheckCheck,
@@ -28,6 +29,7 @@ import {
   DepartmentDto,
   ORIGIN_CHANNELS,
   OriginChannel,
+  PendingNotificationsSummaryDto,
   PRIORITY_LABELS,
   ROLE_LABELS,
   SearchDemandsResponseDto,
@@ -38,18 +40,33 @@ import {
 } from '@rdt/shared';
 import {
   captureVisibleTab,
+  clearNotificationBadge,
   dataUrlToFile,
   DEFAULT_SERVER_URL,
   extApiFetch,
   ExtAuthExpiredError,
   getActiveTabInfo,
+  getAutoPopupEnabled,
+  getDesktopNotificationsEnabled,
   getSession,
   logoutSession,
   normalizeServerUrl,
   saveSession,
+  sendTestNotification,
+  setAutoPopupEnabled,
+  setDesktopNotificationsEnabled,
+  triggerNotificationCheck,
 } from '../shared/extApi';
 
 type ExtTab = 'QUICK_NEW' | 'MY_DEMANDS' | 'NOTIFICATIONS' | 'SITE_TRAININGS' | 'SEARCH';
+
+const EMPTY_PENDING_SUMMARY: PendingNotificationsSummaryDto = {
+  totalPending: 0,
+  pendingRncCount: 0,
+  pendingOmbudsmanCount: 0,
+  pendingTasksCount: 0,
+  items: [],
+};
 
 interface NotificationItemDto {
   id: string;
@@ -98,6 +115,10 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const [selectedDemand, setSelectedDemand] = useState<DemandDetailDto | null>(null);
   const [quickComment, setQuickComment] = useState('');
   const [notifications, setNotifications] = useState<NotificationItemDto[]>([]);
+  const [pendingSummary, setPendingSummary] =
+    useState<PendingNotificationsSummaryDto>(EMPTY_PENDING_SUMMARY);
+  const [desktopNotifsEnabled, setDesktopNotifsEnabled] = useState(true);
+  const [autoPopupEnabled, setAutoPopupEnabled] = useState(true);
 
   // Nova demanda rápida (< 30s) + Captura para passo de tutorial
   const [title, setTitle] = useState('');
@@ -126,15 +147,23 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const [searchTrainingsRes, setSearchTrainingsRes] = useState<TrainingSummaryDto[]>([]);
 
   const bootstrap = useCallback(async () => {
-    const sess = await getSession();
+    const [sess, tabInfo, desktopEnabled, autoPopup] = await Promise.all([
+      getSession(),
+      getActiveTabInfo(),
+      getDesktopNotificationsEnabled(),
+      getAutoPopupEnabled(),
+    ]);
     setApiBaseUrl(sess.apiBaseUrl);
     setWebBaseUrl(sess.webBaseUrl);
-    const tabInfo = await getActiveTabInfo();
     setActiveTabInfo(tabInfo);
+    setDesktopNotifsEnabled(desktopEnabled);
+    setAutoPopupEnabled(autoPopup);
 
     if (sess.user && (sess.accessToken || sess.refreshToken)) {
       // Restaura sessão imediatamente ao reabrir o navegador/extensão
       setUser(sess.user);
+    } else {
+      setUser(null);
     }
 
     if (sess.accessToken || sess.refreshToken) {
@@ -142,6 +171,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
         const me = await extApiFetch<{ user: UserDto }>('/auth/me');
         setUser(me.user);
         await saveSession({ user: me.user });
+        void triggerNotificationCheck();
       } catch (err: any) {
         if (err instanceof ExtAuthExpiredError) {
           setUser(null);
@@ -154,6 +184,17 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
 
   useEffect(() => {
     bootstrap();
+
+    if (typeof chrome === 'undefined' || !chrome?.runtime?.onMessage) return;
+    const onMsg = (msg: any) => {
+      if (msg?.type === 'SESSION_SYNCED') {
+        bootstrap();
+      }
+    };
+    chrome.runtime.onMessage.addListener(onMsg);
+    return () => {
+      chrome.runtime.onMessage.removeListener(onMsg);
+    };
   }, [bootstrap]);
 
   const handleSaveServerConfig = async (customUrl?: string) => {
@@ -162,6 +203,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
     setWebBaseUrl(target);
     setApiBaseUrl(apiTarget);
     await saveSession({ apiBaseUrl: apiTarget, webBaseUrl: target });
+    void triggerNotificationCheck();
     setSuccess(`Apontamento salvo: ${target}`);
     setError(null);
   };
@@ -169,13 +211,16 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
   const loadWorkspaceData = useCallback(async () => {
     if (!user) return;
     try {
-      const [depts, demands, siteCtx, notifs, dir] = await Promise.all([
+      const [depts, demands, siteCtx, notifs, pending, dir] = await Promise.all([
         extApiFetch<DepartmentDto[]>('/catalog/departments'),
         extApiFetch<DemandSummaryDto[]>('/demands'),
         extApiFetch<{ system: { name: string } | null; trainings: TrainingSummaryDto[] }>(
           `/trainings/by-domain?hostname=${encodeURIComponent(activeTabInfo.hostname || 'localhost')}`,
         ),
         extApiFetch<NotificationItemDto[]>('/notifications').catch(() => [] as NotificationItemDto[]),
+        extApiFetch<PendingNotificationsSummaryDto>('/notifications/pending-summary').catch(
+          () => EMPTY_PENDING_SUMMARY,
+        ),
         extApiFetch<Array<{ id: string; name: string; role: string }>>('/users/directory').catch(
           () => [],
         ),
@@ -198,6 +243,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
       setSiteSystemName(siteCtx.system?.name || null);
       setSiteTrainings(siteCtx.trainings || []);
       setNotifications(Array.isArray(notifs) ? notifs : []);
+      setPendingSummary(pending && Array.isArray(pending.items) ? pending : EMPTY_PENDING_SUMMARY);
 
       if (user.role === 'ADMIN' || user.role === 'GESTOR') {
         const allTr = await extApiFetch<TrainingSummaryDto[]>('/trainings');
@@ -244,6 +290,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
           user: res.user,
         });
         setUser(res.user);
+        void triggerNotificationCheck();
       }
     } catch (err: any) {
       setError(err.message);
@@ -269,6 +316,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
       });
       setUser(res.user);
       setChallengeToken(null);
+      void triggerNotificationCheck();
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -448,6 +496,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)),
       );
+      void triggerNotificationCheck();
     } catch (err: any) {
       setError(err.message);
     }
@@ -458,7 +507,38 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
       await extApiFetch('/notifications/read-all', { method: 'POST' });
       const now = new Date().toISOString();
       setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || now })));
+      void triggerNotificationCheck();
       setSuccess('Todas as notificações foram marcadas como lidas.');
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleToggleDesktopNotifications = async (enabled: boolean) => {
+    setDesktopNotifsEnabled(enabled);
+    await setDesktopNotificationsEnabled(enabled);
+    setSuccess(
+      enabled
+        ? 'Notificações nativas do navegador ativadas.'
+        : 'Notificações nativas do navegador pausadas.',
+    );
+  };
+
+  const handleToggleAutoPopup = async (enabled: boolean) => {
+    setAutoPopupEnabled(enabled);
+    await setAutoPopupEnabled(enabled);
+    setSuccess(
+      enabled
+        ? 'Janela popup automática em foco ativada.'
+        : 'Janela popup automática pausada.',
+    );
+  };
+
+  const handleTestDesktopNotification = async () => {
+    setError(null);
+    try {
+      await sendTestNotification();
+      setSuccess('Popup de alerta de teste aberto!');
     } catch (err: any) {
       setError(err.message);
     }
@@ -687,7 +767,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
             <Settings className="w-4 h-4" />
           </button>
           <a
-            href={`${webBaseUrl}/demands`}
+            href={`${webBaseUrl}/`}
             target="_blank"
             rel="noopener noreferrer"
             title="Abrir Painel Web Completo"
@@ -699,6 +779,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
             type="button"
             onClick={async () => {
               await logoutSession();
+              await clearNotificationBadge();
               setUser(null);
             }}
             title="Sair"
@@ -753,7 +834,10 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
             ['SEARCH', 'Buscar', Search],
           ] as const
         ).map(([k, label, Icon]) => {
-          const unreadCount = k === 'NOTIFICATIONS' ? notifications.filter((n) => !n.readAt).length : 0;
+          const unreadCount =
+            k === 'NOTIFICATIONS'
+              ? notifications.filter((n) => !n.readAt).length + pendingSummary.totalPending
+              : 0;
           return (
             <button
               key={k}
@@ -801,7 +885,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
               <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 space-y-2">
                 <div>
                   {user.role === 'FUNCIONARIO'
-                    ? 'Perfil Colaborador é somente visualização nas Informações. Para relatar uma Não Conformidade anônima, acesse Qualidade (RNC) no Painel Web.'
+                    ? 'Perfil Colaborador é somente visualização nas Informações. Para relatar uma Não Conformidade (identificada ou anônima), acesse Qualidade (RNC) no Painel Web.'
                     : 'Perfil Auditor é somente leitura. Utilize as abas Buscar ou Ajuda.'}
                 </div>
                 {user.role === 'FUNCIONARIO' && (
@@ -811,7 +895,7 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold text-[11px]"
                   >
-                    Abrir RNC Anônima no Painel <ExternalLink className="w-3 h-3" />
+                    Abrir RNC no Painel <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
               </div>
@@ -1258,7 +1342,128 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
 
         {/* ABA 3: AVISOS / NOTIFICAÇÕES DO SISTEMA */}
         {tab === 'NOTIFICATIONS' && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
+            {/* Controle de notificações em segundo plano */}
+            <div className="p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-bold text-[11px] text-slate-900 dark:text-white">
+                    <BellRing className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    Janela popup automática em foco
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    Abre janela por cima do navegador e reabre em 2 min se fechada sem confirmar &quot;Estou ciente&quot;.
+                  </p>
+                </div>
+                <label className="inline-flex items-center cursor-pointer shrink-0 pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={autoPopupEnabled}
+                    onChange={(e) => handleToggleAutoPopup(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-8 h-[18px] bg-slate-300 dark:bg-slate-700 peer-checked:bg-rose-600 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3.5 after:h-3.5 after:bg-white after:rounded-full after:transition-transform peer-checked:after:translate-x-3.5" />
+                </label>
+              </div>
+
+              <div className="flex items-start justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-200">
+                    Alerta nativo do Windows/Chrome
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    Também exibe aviso na bandeja de notificações do sistema.
+                  </p>
+                </div>
+                <label className="inline-flex items-center cursor-pointer shrink-0 pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={desktopNotifsEnabled}
+                    onChange={(e) => handleToggleDesktopNotifications(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-8 h-[18px] bg-slate-300 dark:bg-slate-700 peer-checked:bg-indigo-600 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3.5 after:h-3.5 after:bg-white after:rounded-full after:transition-transform peer-checked:after:translate-x-3.5" />
+                </label>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleTestDesktopNotification}
+                  className="flex-1 py-1.5 px-2 rounded-lg border border-indigo-300 dark:border-indigo-800 bg-white dark:bg-slate-950 text-indigo-700 dark:text-indigo-300 font-semibold text-[10px] hover:bg-indigo-50 dark:hover:bg-indigo-950/60"
+                >
+                  Testar popup de alerta
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await loadWorkspaceData();
+                    await triggerNotificationCheck();
+                  }}
+                  className="py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-semibold text-[10px] inline-flex items-center gap-1 hover:border-indigo-400"
+                  title="Verificar novas notificações agora"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Atualizar
+                </button>
+              </div>
+            </div>
+
+            {/* Pendências ativas (Tarefas, RNC & Ouvidoria) */}
+            {pendingSummary.totalPending > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                  <span>Pendências Ativas (Tarefas, RNC & Ouvidoria)</span>
+                  <span>{pendingSummary.totalPending}</span>
+                </div>
+                {pendingSummary.items.slice(0, 12).map((p) => (
+                  <a
+                    key={`${p.kind}-${p.id}`}
+                    href={`${webBaseUrl}${p.linkUrl}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`block p-2.5 rounded-lg border space-y-1 ${
+                      p.kind === 'TASK'
+                        ? 'border-sky-200 dark:border-sky-900/70 bg-sky-50/70 dark:bg-sky-950/30 hover:border-sky-400'
+                        : 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-400'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                          p.kind === 'OMBUDSMAN'
+                            ? 'bg-rose-600 text-white'
+                            : p.kind === 'TASK'
+                              ? 'bg-sky-600 text-white'
+                              : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        {p.kind === 'OMBUDSMAN'
+                          ? 'Ouvidoria'
+                          : p.kind === 'TASK'
+                            ? 'Tarefa'
+                            : 'RNC'}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                        {p.code}
+                      </span>
+                      <span className="text-[10px] text-slate-500 truncate">
+                        • {p.stageLabel}
+                      </span>
+                    </div>
+                    <div className="font-semibold text-[11px] text-slate-900 dark:text-white line-clamp-2">
+                      {p.title}
+                    </div>
+                    {p.departmentName && (
+                      <div className="text-[10px] text-slate-500">
+                        Setor: {p.departmentName}
+                      </div>
+                    )}
+                  </a>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <span className="font-bold text-[11px] uppercase text-slate-500">
                 Notificações ({notifications.filter((n) => !n.readAt).length} não lidas)
@@ -1275,11 +1480,11 @@ export const ExtensionApp: React.FC<ExtensionAppProps> = ({ mode }) => {
               )}
             </div>
 
-            {notifications.length === 0 ? (
+            {notifications.length === 0 && pendingSummary.totalPending === 0 ? (
               <div className="text-center py-6 text-slate-500">
                 Nenhuma notificação no momento.
               </div>
-            ) : (
+            ) : notifications.length === 0 ? null : (
               notifications.slice(0, 25).map((n) => (
                 <div
                   key={n.id}

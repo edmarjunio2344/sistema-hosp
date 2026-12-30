@@ -3,23 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  Award,
   BellRing,
   Calendar,
   CheckCircle2,
   ChevronRight,
-  ClipboardList,
-  Clock,
-  Compass,
-  FileCheck2,
-  Layers,
-  ListChecks,
-  MessageSquareHeart,
-  Settings2,
-  ShieldAlert,
   Sparkles,
-  Target,
-  Workflow,
 } from 'lucide-react';
 import {
   AccreditationManualSummaryDto,
@@ -32,20 +20,22 @@ import {
   QualityProcessSummaryDto,
   QualityRecordSummaryDto,
   ROLE_LABELS,
-  STRATEGIC_PLAN_STATUS_LABELS,
   StrategicActionPlanDto,
   StrategicPlanSummaryDto,
+  TaskSummaryDto,
 } from '@rdt/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { apiFetch } from '../lib/api';
 import { formatDateBr } from '../lib/format';
 import {
+  getSectionEntryPath,
   getVisibleModuleSections,
   ModuleSectionConfig,
   ModuleSectionId,
 } from '../config/navigation';
 
 interface HomeData {
+  tasks: TaskSummaryDto[];
   processes: QualityProcessSummaryDto[];
   documents: ProcessDocumentDto[];
   ombudsman: OmbudsmanSummaryDto[];
@@ -56,6 +46,7 @@ interface HomeData {
   meetingMinutes: MeetingMinuteDto[];
   demands: DemandSummaryDto[];
   loaded: {
+    tasks: boolean;
     processes: boolean;
     documents: boolean;
     ombudsman: boolean;
@@ -70,7 +61,6 @@ interface HomeData {
 
 interface AttentionItem {
   id: string;
-  kind: 'ACTION_OVERDUE' | 'ACTION_SOON' | 'RNC' | 'OMBUDSMAN' | 'DOC_REVIEW';
   severity: 'critical' | 'warning' | 'info';
   badge: string;
   code?: string | null;
@@ -80,7 +70,14 @@ interface AttentionItem {
   sortWeight: number;
 }
 
+interface SectionStat {
+  label: string;
+  value: string;
+  tone?: 'alert' | 'success' | 'neutral';
+}
+
 const INITIAL_DATA: HomeData = {
+  tasks: [],
   processes: [],
   documents: [],
   ombudsman: [],
@@ -91,6 +88,7 @@ const INITIAL_DATA: HomeData = {
   meetingMinutes: [],
   demands: [],
   loaded: {
+    tasks: false,
     processes: false,
     documents: false,
     ombudsman: false,
@@ -109,79 +107,103 @@ const SECTION_STYLES: Record<
     topBar: string;
     iconBox: string;
     badge: string;
-    itemHover: string;
-    itemIcon: string;
-    statChip: string;
+    cardHover: string;
+    enterBtn: string;
+    pillHover: string;
+    pillIcon: string;
+    glow: string;
   }
 > = {
+  sky: {
+    topBar: 'from-sky-500 via-cyan-500 to-blue-600',
+    iconBox:
+      'bg-sky-600 text-white shadow-md shadow-sky-600/20',
+    badge:
+      'bg-sky-100/90 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70',
+    cardHover:
+      'hover:border-sky-300/90 dark:hover:border-sky-700/80 hover:shadow-[0_14px_34px_-16px_rgba(2,132,199,0.28)]',
+    enterBtn:
+      'bg-sky-600 hover:bg-sky-700 text-white shadow-sm shadow-sky-600/20',
+    pillHover:
+      'hover:border-sky-300 hover:bg-sky-50/70 dark:hover:border-sky-700 dark:hover:bg-sky-950/40',
+    pillIcon: 'text-sky-600 dark:text-sky-400',
+    glow: 'bg-sky-500/10',
+  },
   emerald: {
     topBar: 'from-emerald-500 via-teal-500 to-cyan-500',
     iconBox:
-      'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+      'bg-emerald-600 text-white shadow-md shadow-emerald-600/20',
     badge:
       'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70',
-    itemHover:
-      'hover:border-emerald-300/90 hover:bg-emerald-50/50 dark:hover:border-emerald-700/70 dark:hover:bg-emerald-950/30',
-    itemIcon: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-300',
-    statChip:
-      'bg-emerald-50/90 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800/70',
+    cardHover:
+      'hover:border-emerald-300/90 dark:hover:border-emerald-700/80 hover:shadow-[0_14px_34px_-16px_rgba(16,185,129,0.28)]',
+    enterBtn:
+      'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20',
+    pillHover:
+      'hover:border-emerald-300 hover:bg-emerald-50/70 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40',
+    pillIcon: 'text-emerald-600 dark:text-emerald-400',
+    glow: 'bg-emerald-500/10',
   },
   violet: {
     topBar: 'from-violet-600 via-purple-500 to-fuchsia-500',
     iconBox:
-      'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70',
+      'bg-violet-600 text-white shadow-md shadow-violet-600/20',
     badge:
       'bg-violet-100/90 text-violet-800 dark:bg-violet-950/80 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/70',
-    itemHover:
-      'hover:border-violet-300/90 hover:bg-violet-50/50 dark:hover:border-violet-700/70 dark:hover:bg-violet-950/30',
-    itemIcon: 'bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-300',
-    statChip:
-      'bg-violet-50/90 text-violet-800 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-200 dark:border-violet-800/70',
+    cardHover:
+      'hover:border-violet-300/90 dark:hover:border-violet-700/80 hover:shadow-[0_14px_34px_-16px_rgba(124,58,237,0.28)]',
+    enterBtn:
+      'bg-violet-600 hover:bg-violet-700 text-white shadow-sm shadow-violet-600/20',
+    pillHover:
+      'hover:border-violet-300 hover:bg-violet-50/70 dark:hover:border-violet-700 dark:hover:bg-violet-950/40',
+    pillIcon: 'text-violet-600 dark:text-violet-400',
+    glow: 'bg-violet-500/10',
   },
   amber: {
     topBar: 'from-amber-500 via-orange-500 to-yellow-500',
     iconBox:
-      'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+      'bg-amber-500 text-white shadow-md shadow-amber-500/20',
     badge:
       'bg-amber-100/90 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70',
-    itemHover:
-      'hover:border-amber-300/90 hover:bg-amber-50/50 dark:hover:border-amber-700/70 dark:hover:bg-amber-950/30',
-    itemIcon: 'bg-amber-50 text-amber-600 dark:bg-amber-950/70 dark:text-amber-300',
-    statChip:
-      'bg-amber-50/90 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800/70',
+    cardHover:
+      'hover:border-amber-300/90 dark:hover:border-amber-700/80 hover:shadow-[0_14px_34px_-16px_rgba(245,158,11,0.28)]',
+    enterBtn:
+      'bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20',
+    pillHover:
+      'hover:border-amber-300 hover:bg-amber-50/70 dark:hover:border-amber-700 dark:hover:bg-amber-950/40',
+    pillIcon: 'text-amber-600 dark:text-amber-400',
+    glow: 'bg-amber-500/10',
   },
   indigo: {
     topBar: 'from-indigo-600 via-indigo-500 to-sky-400',
     iconBox:
-      'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
+      'bg-indigo-600 text-white shadow-md shadow-indigo-600/20',
     badge:
       'bg-indigo-100/90 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70',
-    itemHover:
-      'hover:border-indigo-300/90 hover:bg-indigo-50/50 dark:hover:border-indigo-700/70 dark:hover:bg-indigo-950/30',
-    itemIcon: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300',
-    statChip:
-      'bg-indigo-50/90 text-indigo-800 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/70',
+    cardHover:
+      'hover:border-indigo-300/90 dark:hover:border-indigo-700/80 hover:shadow-[0_14px_34px_-16px_rgba(79,70,229,0.28)]',
+    enterBtn:
+      'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20',
+    pillHover:
+      'hover:border-indigo-300 hover:bg-indigo-50/70 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40',
+    pillIcon: 'text-indigo-600 dark:text-indigo-400',
+    glow: 'bg-indigo-500/10',
   },
   slate: {
     topBar: 'from-slate-600 via-slate-500 to-slate-400',
     iconBox:
-      'bg-slate-100 text-slate-700 border-slate-200/90 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-700',
+      'bg-slate-700 text-white shadow-md shadow-slate-700/20',
     badge:
       'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
-    itemHover:
-      'hover:border-slate-300 hover:bg-slate-50/90 dark:hover:border-slate-700 dark:hover:bg-slate-800/50',
-    itemIcon: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-    statChip:
-      'bg-slate-100/90 text-slate-700 border-slate-200 dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700',
+    cardHover:
+      'hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-[0_14px_34px_-16px_rgba(71,85,105,0.25)]',
+    enterBtn:
+      'bg-slate-700 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white shadow-sm',
+    pillHover:
+      'hover:border-slate-300 hover:bg-slate-100/80 dark:hover:border-slate-700 dark:hover:bg-slate-800/60',
+    pillIcon: 'text-slate-600 dark:text-slate-400',
+    glow: 'bg-slate-500/10',
   },
-};
-
-const SECTION_ICONS: Record<ModuleSectionId, React.ElementType> = {
-  quality: ShieldAlert,
-  strategy: Compass,
-  accreditation: Award,
-  information: ClipboardList,
-  settings: Settings2,
 };
 
 function getGreeting(): string {
@@ -208,23 +230,20 @@ function isActionOverdue(a: StrategicActionPlanDto): boolean {
   return new Date(a.dueDate).getTime() < Date.now();
 }
 
-function isActionDueSoon(a: StrategicActionPlanDto): boolean {
-  if (a.status === 'CONCLUIDA' || a.status === 'CANCELADA') return false;
-  if (!a.dueDate) return false;
-  const diff = new Date(a.dueDate).getTime() - Date.now();
-  return diff >= 0 && diff <= 7 * 24 * 60 * 60 * 1000;
-}
-
 export const HomePage: React.FC = () => {
   const { user } = useAuth();
   const [data, setData] = useState<HomeData>(INITIAL_DATA);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!user) return;
     let active = true;
+    const isManagerOrAuditor = user.role !== 'FUNCIONARIO';
+
     (async () => {
       setLoading(true);
       const [
+        tasksRes,
         processesRes,
         docsRes,
         ombRes,
@@ -235,20 +254,35 @@ export const HomePage: React.FC = () => {
         minutesRes,
         demandsRes,
       ] = await Promise.allSettled([
+        apiFetch<TaskSummaryDto[]>('/tasks'),
         apiFetch<QualityProcessSummaryDto[]>('/quality-processes'),
         apiFetch<ProcessDocumentDto[]>('/quality-documents'),
-        apiFetch<{ items: OmbudsmanSummaryDto[] }>('/quality-ombudsman'),
+        isManagerOrAuditor
+          ? apiFetch<{ items: OmbudsmanSummaryDto[] }>('/quality-ombudsman')
+          : Promise.resolve(null),
         apiFetch<{ items: QualityRecordSummaryDto[] }>('/quality'),
-        apiFetch<StrategicPlanSummaryDto[]>('/strategic-plans'),
-        apiFetch<StrategicActionPlanDto[]>('/strategic-actions'),
-        apiFetch<AccreditationManualSummaryDto[]>('/accreditation/manuals'),
-        apiFetch<MeetingMinuteDto[]>('/meeting-minutes'),
+        isManagerOrAuditor
+          ? apiFetch<StrategicPlanSummaryDto[]>('/strategic-plans')
+          : Promise.resolve(null),
+        isManagerOrAuditor
+          ? apiFetch<StrategicActionPlanDto[]>('/strategic-actions')
+          : Promise.resolve(null),
+        isManagerOrAuditor
+          ? apiFetch<AccreditationManualSummaryDto[]>('/accreditation/manuals')
+          : Promise.resolve(null),
+        isManagerOrAuditor
+          ? apiFetch<MeetingMinuteDto[]>('/meeting-minutes')
+          : Promise.resolve(null),
         apiFetch<DemandSummaryDto[]>('/demands'),
       ]);
 
       if (!active) return;
 
       setData({
+        tasks:
+          tasksRes.status === 'fulfilled' && Array.isArray(tasksRes.value)
+            ? tasksRes.value
+            : [],
         processes:
           processesRes.status === 'fulfilled' && Array.isArray(processesRes.value)
             ? processesRes.value
@@ -256,7 +290,7 @@ export const HomePage: React.FC = () => {
         documents:
           docsRes.status === 'fulfilled' && Array.isArray(docsRes.value) ? docsRes.value : [],
         ombudsman:
-          ombRes.status === 'fulfilled' && Array.isArray(ombRes.value?.items)
+          ombRes.status === 'fulfilled' && ombRes.value && Array.isArray(ombRes.value.items)
             ? ombRes.value.items
             : [],
         quality:
@@ -284,14 +318,15 @@ export const HomePage: React.FC = () => {
             ? demandsRes.value
             : [],
         loaded: {
+          tasks: tasksRes.status === 'fulfilled',
           processes: processesRes.status === 'fulfilled',
           documents: docsRes.status === 'fulfilled',
-          ombudsman: ombRes.status === 'fulfilled',
+          ombudsman: isManagerOrAuditor && ombRes.status === 'fulfilled',
           quality: qualityRes.status === 'fulfilled',
-          strategicPlans: strategyRes.status === 'fulfilled',
-          strategicActions: strategyActionsRes.status === 'fulfilled',
-          accreditation: accreditationRes.status === 'fulfilled',
-          meetingMinutes: minutesRes.status === 'fulfilled',
+          strategicPlans: isManagerOrAuditor && strategyRes.status === 'fulfilled',
+          strategicActions: isManagerOrAuditor && strategyActionsRes.status === 'fulfilled',
+          accreditation: isManagerOrAuditor && accreditationRes.status === 'fulfilled',
+          meetingMinutes: isManagerOrAuditor && minutesRes.status === 'fulfilled',
           demands: demandsRes.status === 'fulfilled',
         },
       });
@@ -301,16 +336,11 @@ export const HomePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
-  // Métricas derivadas
   const metrics = useMemo(() => {
     const now = Date.now();
     const in30Days = now + 30 * 24 * 60 * 60 * 1000;
-
-    const processesHighRisk = data.processes.filter(
-      (p) => p.highestRiskLevel === 'CRITICO' || p.highestRiskLevel === 'ALTO',
-    ).length;
 
     const docsDueOrExpired = data.documents.filter((d) => {
       if (!d.reviewDueDate || d.status === 'OBSOLETO') return false;
@@ -321,17 +351,11 @@ export const HomePage: React.FC = () => {
     ).length;
 
     const ombOpen = data.ombudsman.filter((i) => i.stage !== 'CONCLUIDA');
-    const ombAwaitingContact = ombOpen.filter(
-      (i) => i.stage === 'AGUARDANDO_CONTATO_PACIENTE',
-    ).length;
-
     const rncOpen = data.quality.filter((i) => i.stage !== 'ENCERRADA');
-    const rncTriage = rncOpen.filter((i) => i.stage === 'TRIAGEM_QUALIDADE').length;
 
     const activePlans = data.strategicPlans.filter(
       (p) => p.status === 'ATIVO' || p.status === 'EM_ELABORACAO' || p.status === 'EM_REVISAO',
     );
-    const totalObjectives = data.strategicPlans.reduce((acc, p) => acc + p.objectivesCount, 0);
     const avgPlanProgress =
       activePlans.length > 0
         ? Math.round(activePlans.reduce((acc, p) => acc + p.overallProgress, 0) / activePlans.length)
@@ -339,51 +363,74 @@ export const HomePage: React.FC = () => {
 
     const activeActions = data.strategicActions.filter((a) => a.status !== 'CANCELADA');
     const actionsOpen = activeActions.filter((a) => a.status !== 'CONCLUIDA');
-    const actionsCompleted = activeActions.filter((a) => a.status === 'CONCLUIDA').length;
     const actionsOverdue = activeActions.filter((a) => isActionOverdue(a));
-    const actionsInProgress = activeActions.filter(
-      (a) => a.status === 'EM_ANDAMENTO' && !isActionOverdue(a),
-    ).length;
-    const actionsPending = activeActions.filter(
-      (a) => a.status === 'PENDENTE' && !isActionOverdue(a),
-    ).length;
-    const actionsCompletionRate =
-      activeActions.length > 0 ? Math.round((actionsCompleted / activeActions.length) * 100) : 0;
+
+    const accreditationNc = data.accreditationManuals.reduce(
+      (acc, m) => acc + m.naoConformeCount,
+      0,
+    );
 
     const demandsOpen = data.demands.filter(
       (d) => d.status !== 'CONCLUIDA' && d.status !== 'CANCELADA',
     ).length;
 
+    const tasksActive = data.tasks.filter(
+      (t) => t.status !== 'CONCLUIDA' && t.status !== 'CANCELADA',
+    );
+    const tasksOverdue = tasksActive.filter((t) => t.isOverdue);
+    const tasksAwaitingValidation = tasksActive.filter(
+      (t) => t.status === 'AGUARDANDO_VALIDACAO',
+    );
+
     return {
-      processesHighRisk,
       docsDueOrExpired,
       docsExpired,
       ombOpen,
-      ombAwaitingContact,
       rncOpen,
-      rncTriage,
       activePlans,
-      totalObjectives,
       avgPlanProgress,
-      activeActionsCount: activeActions.length,
       actionsOpenCount: actionsOpen.length,
-      actionsCompleted,
       actionsOverdue,
-      actionsInProgress,
-      actionsPending,
-      actionsCompletionRate,
+      accreditationNc,
       demandsOpen,
+      tasksActiveCount: tasksActive.length,
+      tasksOverdue,
+      tasksAwaitingValidation,
     };
   }, [data]);
 
-  // Feed consolidado de pendências e alertas prioritários
   const attentionItems = useMemo<AttentionItem[]>(() => {
     const items: AttentionItem[] = [];
+
+    for (const t of metrics.tasksOverdue) {
+      items.push({
+        id: `task-over-${t.id}`,
+        severity: 'critical',
+        badge: t.overdueDays >= 3 ? `Tarefa ${t.overdueDays}d atraso` : 'Tarefa Atrasada',
+        code: t.code,
+        title: t.title,
+        subtitle: `${t.handledByName || t.assigneeName || `Setor ${t.departmentName || ''}`} • Prazo ${formatDateBr(t.dueDate)}`,
+        to: `/tasks/${t.id}`,
+        sortWeight: t.overdueDays >= 3 ? 105 : 102,
+      });
+    }
+
+    for (const t of metrics.tasksAwaitingValidation) {
+      items.push({
+        id: `task-val-${t.id}`,
+        severity: 'warning',
+        badge: 'Aguardando Validação',
+        code: t.code,
+        title: t.title,
+        subtitle: `Entregue por ${t.handledByName || t.assigneeName || 'responsável'}`,
+        to: `/tasks/${t.id}`,
+        sortWeight: 94,
+      });
+    }
 
     for (const a of metrics.actionsOverdue) {
       items.push({
         id: `act-over-${a.id}`,
-        kind: 'ACTION_OVERDUE',
         severity: 'critical',
         badge: 'Ação Atrasada',
         code: a.code,
@@ -397,7 +444,6 @@ export const HomePage: React.FC = () => {
     for (const rnc of metrics.rncOpen) {
       items.push({
         id: `rnc-${rnc.id}`,
-        kind: 'RNC',
         severity: rnc.stage === 'TRIAGEM_QUALIDADE' ? 'critical' : 'warning',
         badge: 'RNC Aberta',
         code: rnc.code,
@@ -411,7 +457,6 @@ export const HomePage: React.FC = () => {
     for (const omb of metrics.ombOpen) {
       items.push({
         id: `omb-${omb.id}`,
-        kind: 'OMBUDSMAN',
         severity: omb.stage === 'AGUARDANDO_CONTATO_PACIENTE' ? 'critical' : 'warning',
         badge: 'Ouvidoria',
         code: omb.code,
@@ -426,7 +471,6 @@ export const HomePage: React.FC = () => {
       const expired = doc.reviewDueDate && new Date(doc.reviewDueDate).getTime() < Date.now();
       items.push({
         id: `doc-${doc.id}`,
-        kind: 'DOC_REVIEW',
         severity: expired ? 'critical' : 'warning',
         badge: expired ? 'Revisão Vencida' : 'Revisão Próxima',
         code: doc.docCode,
@@ -437,713 +481,378 @@ export const HomePage: React.FC = () => {
       });
     }
 
-    for (const a of data.strategicActions) {
-      if (!isActionOverdue(a) && isActionDueSoon(a)) {
-        items.push({
-          id: `act-soon-${a.id}`,
-          kind: 'ACTION_SOON',
-          severity: 'info',
-          badge: 'Ação vence em breve',
-          code: a.code,
-          title: a.title,
-          subtitle: `${a.responsibleUserName || a.departmentName || 'Sem responsável'}${a.dueDate ? ` • Prazo ${formatDateBr(a.dueDate)}` : ''}`,
-          to: `/strategy/actions?monitor=${a.id}`,
-          sortWeight: 70,
-        });
-      }
-    }
-
     return items.sort((x, y) => y.sortWeight - x.sortWeight);
-  }, [metrics, data.strategicActions]);
+  }, [metrics]);
 
   if (!user) return null;
 
   const sections = getVisibleModuleSections(user.role);
   const firstName = user.name.trim().split(' ')[0] || user.name;
   const totalCriticalPending =
-    metrics.rncOpen.length + metrics.ombOpen.length + metrics.actionsOverdue.length;
+    metrics.tasksOverdue.length +
+    metrics.rncOpen.length +
+    metrics.ombOpen.length +
+    metrics.actionsOverdue.length;
 
-  // Mini-contador por item do menu dentro dos cartões de módulo
-  const getItemBadge = (to: string): { label: string; tone?: 'alert' | 'neutral' } | null => {
-    if (to === '/quality/processes' && data.loaded.processes) {
-      return {
-        label: `${data.processes.length} ${data.processes.length === 1 ? 'processo' : 'processos'}`,
-      };
+  const getSectionStats = (sectionId: ModuleSectionId): SectionStat[] => {
+    if (sectionId === 'tasks') {
+      const stats: SectionStat[] = [];
+      if (data.loaded.tasks) {
+        stats.push({
+          label: 'Ativas',
+          value: String(metrics.tasksActiveCount),
+        });
+        if (metrics.tasksOverdue.length > 0) {
+          stats.push({
+            label: 'Atrasadas',
+            value: String(metrics.tasksOverdue.length),
+            tone: 'alert',
+          });
+        }
+        if (metrics.tasksAwaitingValidation.length > 0) {
+          stats.push({
+            label: 'Validação',
+            value: String(metrics.tasksAwaitingValidation.length),
+            tone: 'alert',
+          });
+        } else if (metrics.tasksOverdue.length === 0) {
+          stats.push({
+            label: 'Prazos',
+            value: 'Em dia',
+            tone: 'success',
+          });
+        }
+      }
+      return stats;
     }
-    if (to === '/quality/documents' && data.loaded.documents) {
-      return {
-        label: `${data.documents.length} ${data.documents.length === 1 ? 'doc' : 'docs'}`,
-        tone: metrics.docsExpired > 0 ? 'alert' : 'neutral',
-      };
+
+    if (sectionId === 'quality') {
+      const stats: SectionStat[] = [];
+      if (data.loaded.processes) {
+        stats.push({
+          label: 'Processos',
+          value: String(data.processes.length),
+        });
+      }
+      if (data.loaded.documents) {
+        stats.push({
+          label: metrics.docsExpired > 0 ? 'Docs vencidos' : 'Documentos',
+          value: String(metrics.docsExpired > 0 ? metrics.docsExpired : data.documents.length),
+          tone: metrics.docsExpired > 0 ? 'alert' : 'neutral',
+        });
+      }
+      if (data.loaded.quality || data.loaded.ombudsman) {
+        const pendingCount = metrics.rncOpen.length + metrics.ombOpen.length;
+        stats.push({
+          label: pendingCount > 0 ? 'Pendências' : 'RNC & Ouvidoria',
+          value: pendingCount > 0 ? String(pendingCount) : 'Em dia',
+          tone: pendingCount > 0 ? 'alert' : 'success',
+        });
+      }
+      return stats;
     }
-    if (to === '/quality/ombudsman' && data.loaded.ombudsman) {
-      return {
-        label:
-          metrics.ombOpen.length > 0
-            ? `${metrics.ombOpen.length} aberta${metrics.ombOpen.length === 1 ? '' : 's'}`
-            : 'Em dia',
-        tone: metrics.ombOpen.length > 0 ? 'alert' : 'neutral',
-      };
+
+    if (sectionId === 'strategy') {
+      const stats: SectionStat[] = [];
+      if (data.loaded.strategicPlans) {
+        stats.push({
+          label: 'Planos',
+          value:
+            data.strategicPlans.length > 0
+              ? `${data.strategicPlans.length} (${metrics.avgPlanProgress}%)`
+              : '0',
+        });
+      }
+      if (data.loaded.strategicActions) {
+        stats.push({
+          label: metrics.actionsOverdue.length > 0 ? 'Atrasadas' : 'Ações abertas',
+          value: String(
+            metrics.actionsOverdue.length > 0
+              ? metrics.actionsOverdue.length
+              : metrics.actionsOpenCount,
+          ),
+          tone: metrics.actionsOverdue.length > 0 ? 'alert' : 'neutral',
+        });
+      }
+      return stats;
     }
-    if (to === '/quality' && data.loaded.quality) {
-      return {
-        label:
-          metrics.rncOpen.length > 0
-            ? `${metrics.rncOpen.length} aberta${metrics.rncOpen.length === 1 ? '' : 's'}`
-            : 'Em dia',
-        tone: metrics.rncOpen.length > 0 ? 'alert' : 'neutral',
-      };
+
+    if (sectionId === 'accreditation') {
+      const stats: SectionStat[] = [];
+      if (data.loaded.accreditation) {
+        stats.push({
+          label: 'Manuais',
+          value: String(data.accreditationManuals.length),
+        });
+        if (metrics.accreditationNc > 0) {
+          stats.push({
+            label: 'Não conf.',
+            value: String(metrics.accreditationNc),
+            tone: 'alert',
+          });
+        }
+      }
+      if (data.loaded.meetingMinutes) {
+        stats.push({
+          label: 'Atas',
+          value: String(data.meetingMinutes.length),
+        });
+      }
+      return stats;
     }
-    if (to === '/strategy/plans' && data.loaded.strategicPlans) {
-      return {
-        label: `${data.strategicPlans.length} ${data.strategicPlans.length === 1 ? 'plano' : 'planos'}`,
-      };
+
+    if (sectionId === 'information') {
+      const stats: SectionStat[] = [];
+      if (data.loaded.demands) {
+        stats.push({
+          label: 'Em aberto',
+          value: String(metrics.demandsOpen),
+        });
+        stats.push({
+          label: 'Total',
+          value: String(data.demands.length),
+        });
+      }
+      return stats;
     }
-    if (to === '/strategy/actions' && data.loaded.strategicActions) {
-      return {
-        label:
-          metrics.actionsOverdue.length > 0
-            ? `${metrics.actionsOverdue.length} atrasada${metrics.actionsOverdue.length === 1 ? '' : 's'}`
-            : `${metrics.actionsOpenCount} em aberto`,
-        tone: metrics.actionsOverdue.length > 0 ? 'alert' : 'neutral',
-      };
-    }
-    if (to === '/accreditation' && data.loaded.accreditation) {
-      const totalManuals = data.accreditationManuals.length;
-      const ncTotal = data.accreditationManuals.reduce((acc, m) => acc + m.naoConformeCount, 0);
-      return {
-        label:
-          ncTotal > 0
-            ? `${ncTotal} não conf.`
-            : `${totalManuals} ${totalManuals === 1 ? 'manual' : 'manuais'}`,
-        tone: ncTotal > 0 ? 'alert' : 'neutral',
-      };
-    }
-    if (to === '/accreditation/minutes' && data.loaded.meetingMinutes) {
-      const n = data.meetingMinutes.length;
-      return {
-        label: `${n} ${n === 1 ? 'ata' : 'atas'}`,
-      };
-    }
-    if (to === '/demands' && data.loaded.demands) {
-      return {
-        label: `${metrics.demandsOpen} aberta${metrics.demandsOpen === 1 ? '' : 's'}`,
-      };
-    }
-    return null;
+
+    return [
+      {
+        label: 'Acesso',
+        value: ROLE_LABELS[user.role],
+      },
+    ];
   };
 
   return (
-    <div className="space-y-6">
-      {/* ==================== 1. HERO EXECUTIVO + ATALHOS ==================== */}
-      <section className="surface-card p-5 sm:p-6 relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-24 -right-20 w-80 h-80 rounded-full bg-violet-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/4 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl" />
+    <div className="max-w-6xl mx-auto space-y-7 py-2 sm:py-4">
+      {/* ==================== 1. CABEÇALHO DE BOAS-VINDAS ==================== */}
+      <section className="surface-card p-6 sm:p-7 relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full bg-indigo-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl" />
 
-        <div className="relative space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Central de Gestão da Qualidade & Estratégia
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  <Calendar className="w-3.5 h-3.5" />
-                  {formatTodayPtBr()}
-                </span>
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {getGreeting()}, {firstName}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-                Acompanhe indicadores em tempo real da{' '}
-                <strong className="text-slate-800 dark:text-slate-200">Qualidade</strong>, do{' '}
-                <strong className="text-slate-800 dark:text-slate-200">Planejamento Estratégico</strong>{' '}
-                e dos{' '}
-                <strong className="text-slate-800 dark:text-slate-200">Planos de Ação</strong> em um
-                único painel.
-              </p>
+        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+                <Sparkles className="w-3.5 h-3.5" />
+                Portal Modular • Hospital de Olhos
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <Calendar className="w-3.5 h-3.5" />
+                {formatTodayPtBr()}
+              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="px-3.5 py-2 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  {ROLE_LABELS[user.role]}
-                </span>
-                {user.departmentName ? ` • ${user.departmentName}` : ''}
-              </div>
-
-              {!loading && totalCriticalPending > 0 ? (
-                <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/70 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                  <BellRing className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  {totalCriticalPending}{' '}
-                  {totalCriticalPending === 1 ? 'pendência ativa' : 'pendências ativas'}
-                </div>
-              ) : !loading ? (
-                <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Sem pendências críticas
-                </div>
-              ) : null}
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {getGreeting()}, {firstName}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
+              Selecione abaixo a seção em que deseja trabalhar. Ao entrar, o menu lateral exibirá{' '}
+              <strong className="text-slate-800 dark:text-slate-200">
+                apenas as opções da seção escolhida
+              </strong>
+              .
+            </p>
           </div>
 
-          {/* Barra de Atalhos Rápidos */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Link
-              to="/quality/processes"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-xs"
-            >
-              <Workflow className="w-3.5 h-3.5" />
-              Processos
-            </Link>
-            <Link
-              to="/strategy/plans"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white text-xs font-semibold shadow-xs"
-            >
-              <Compass className="w-3.5 h-3.5" />
-              Planejamento Estratégico
-            </Link>
-            <Link
-              to="/strategy/actions"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-200 dark:border-violet-800/80 bg-violet-50/70 hover:bg-violet-100/70 dark:bg-violet-950/40 dark:hover:bg-violet-950/70 text-violet-800 dark:text-violet-200 text-xs font-semibold"
-            >
-              <ListChecks className="w-3.5 h-3.5" />
-              Planos de Ação
-            </Link>
-            <Link
-              to="/accreditation"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-semibold shadow-xs"
-            >
-              <Award className="w-3.5 h-3.5" />
-              Acreditação (ONA)
-            </Link>
-            <Link
-              to="/quality/documents"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 hover:bg-slate-50 dark:bg-slate-900/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
-            >
-              <FileCheck2 className="w-3.5 h-3.5 text-sky-500" />
-              Documentos
-            </Link>
-            <Link
-              to="/quality/ombudsman"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 hover:bg-slate-50 dark:bg-slate-900/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
-            >
-              <MessageSquareHeart className="w-3.5 h-3.5 text-purple-500" />
-              Ouvidoria
-            </Link>
-            <Link
-              to="/quality"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 hover:bg-slate-50 dark:bg-slate-900/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-              Não Conformidades
-            </Link>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!loading && totalCriticalPending > 0 ? (
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/70 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                {totalCriticalPending}{' '}
+                {totalCriticalPending === 1 ? 'pendência ativa' : 'pendências ativas'}
+              </div>
+            ) : !loading ? (
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="w-4 h-4" />
+                Tudo em dia
+              </div>
+            ) : null}
           </div>
         </div>
       </section>
 
-      {/* ==================== 2. PAINEL DE INDICADORES AO VIVO (6 KPIs) ==================== */}
-      <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        <Link
-          to="/quality/processes"
-          className="surface-card p-4 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>Processos</span>
-            <Workflow className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {data.loaded.processes ? data.processes.length : '—'}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.processesHighRisk > 0 ? (
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                {metrics.processesHighRisk} com risco alto/crítico
-              </span>
-            ) : (
-              'SIPOC, fluxos e riscos'
-            )}
-          </div>
-        </Link>
-
-        <Link
-          to="/quality/documents"
-          className="surface-card p-4 hover:border-sky-300 dark:hover:border-sky-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>Documentos</span>
-            <FileCheck2 className="w-4 h-4 text-sky-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {data.loaded.documents ? data.documents.length : '—'}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.docsExpired > 0 ? (
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                {metrics.docsExpired} revisão vencida
-              </span>
-            ) : metrics.docsDueOrExpired.length > 0 ? (
-              <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                {metrics.docsDueOrExpired.length} vencem em 30d
-              </span>
-            ) : (
-              'Revisões em dia'
-            )}
-          </div>
-        </Link>
-
-        <Link
-          to="/quality/ombudsman"
-          className="surface-card p-4 hover:border-purple-300 dark:hover:border-purple-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>Ouvidoria</span>
-            <MessageSquareHeart className="w-4 h-4 text-purple-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {data.loaded.ombudsman ? metrics.ombOpen.length : '—'}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.ombAwaitingContact > 0 ? (
-              <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                {metrics.ombAwaitingContact} aguard. paciente
-              </span>
-            ) : (
-              `${data.ombudsman.length} registradas`
-            )}
-          </div>
-        </Link>
-
-        <Link
-          to="/quality"
-          className="surface-card p-4 hover:border-amber-300 dark:hover:border-amber-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>RNCs Abertas</span>
-            <ShieldAlert className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {data.loaded.quality ? metrics.rncOpen.length : '—'}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.rncTriage > 0 ? (
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                {metrics.rncTriage} em triagem
-              </span>
-            ) : (
-              `${data.quality.length} no total`
-            )}
-          </div>
-        </Link>
-
-        <Link
-          to="/strategy/plans"
-          className="surface-card p-4 hover:border-violet-300 dark:hover:border-violet-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>Estratégico</span>
-            <Compass className="w-4 h-4 text-violet-500" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold text-violet-700 dark:text-violet-300">
-              {data.loaded.strategicPlans ? data.strategicPlans.length : '—'}
-            </span>
-            {data.strategicPlans.length > 0 && (
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                • {metrics.avgPlanProgress}%
-              </span>
-            )}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.totalObjectives} objetivos BSC
-          </div>
-        </Link>
-
-        <Link
-          to="/strategy/actions"
-          className="surface-card p-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all group"
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span>Planos de Ação</span>
-            <ListChecks className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold text-slate-900 dark:text-white">
-              {data.loaded.strategicActions ? metrics.actionsOpenCount : '—'}
-            </span>
-            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {metrics.actionsCompletionRate}% concl.
-            </span>
-          </div>
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {metrics.actionsOverdue.length > 0 ? (
-              <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                {metrics.actionsOverdue.length} em atraso
-              </span>
-            ) : (
-              `${metrics.activeActionsCount} ações ativas`
-            )}
-          </div>
-        </Link>
-      </section>
-
-      {/* ==================== 3. CENTRAL DE ATENÇÃO + RADAR ESTRATÉGICO ==================== */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        {/* Coluna Esquerda: Pendências e Alertas Prioritários */}
-        <div className="xl:col-span-7 surface-card p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Central de Atenção & Pendências
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Itens que exigem acompanhamento em RNCs, Ouvidoria, Documentos e Planos de Ação.
-                  </p>
-                </div>
-              </div>
-              {attentionItems.length > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 shrink-0">
-                  {attentionItems.length}
-                </span>
-              )}
-            </div>
-
-            {loading ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                Verificando pendências e prazos...
-              </div>
-            ) : attentionItems.length === 0 ? (
-              <div className="p-6 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center gap-3">
-                <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <div>
-                  <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                    Tudo em dia!
-                  </div>
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300/90 mt-0.5">
-                    Nenhuma RNC em aberto, ouvidoria pendente, documento vencido ou plano de ação atrasado no momento.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {attentionItems.slice(0, 6).map((item) => (
-                  <Link
-                    key={item.id}
-                    to={item.to}
-                    className="group flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 hover:border-violet-300 dark:hover:border-violet-700 transition-all"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${
-                            item.severity === 'critical'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
-                              : item.severity === 'warning'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                                : 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                        {item.code && (
-                          <span className="text-[10px] font-mono font-semibold text-slate-500">
-                            {item.code}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate group-hover:text-violet-700 dark:group-hover:text-violet-300">
-                        {item.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {item.subtitle}
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {attentionItems.length > 6 && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-              <span>Mostrando as 6 prioridades principais de {attentionItems.length}.</span>
-              <Link
-                to="/strategy/actions"
-                className="font-semibold text-violet-600 dark:text-violet-400 hover:underline"
-              >
-                Ver planos de ação →
-              </Link>
-            </div>
-          )}
-        </div>
-
-        {/* Coluna Direita: Radar Estratégico & Execução de Ações */}
-        <div className="xl:col-span-5 surface-card p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
-                  <Target className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Radar Estratégico & Execução
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Evolução dos planejamentos BSC e saúde dos planos de ação.
-                  </p>
-                </div>
-              </div>
-              <Link
-                to="/strategy/plans"
-                className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0"
-              >
-                Ver todos
-              </Link>
-            </div>
-
-            {/* Planejamentos Ativos */}
-            {data.strategicPlans.length === 0 ? (
-              <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center space-y-2">
-                <Compass className="w-6 h-6 text-violet-400 mx-auto" />
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Nenhum planejamento estratégico cadastrado ainda.
-                </p>
-                <Link
-                  to="/strategy/plans"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold"
-                >
-                  Criar Planejamento
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {data.strategicPlans.slice(0, 3).map((plan) => (
-                  <Link
-                    key={plan.id}
-                    to={`/strategy/plans/${plan.id}`}
-                    className="block p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 hover:border-violet-300 dark:hover:border-violet-700 transition-all space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-mono font-bold text-violet-700 dark:text-violet-300">
-                            {plan.code}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {STRATEGIC_PLAN_STATUS_LABELS[plan.status]}
-                          </span>
-                        </div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {plan.title}
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-violet-700 dark:text-violet-300 shrink-0">
-                        {plan.overallProgress}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-purple-500"
-                        style={{ width: `${plan.overallProgress}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                      <span>{plan.objectivesCount} objetivos BSC</span>
-                      <span>
-                        {plan.actionsCompletedCount}/{plan.actionsCount} ações concluídas
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Barra Segmentada dos Planos de Ação */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Distribuição dos Planos de Ação ({metrics.activeActionsCount})
-              </span>
-              <Link
-                to="/strategy/actions"
-                className="font-semibold text-violet-600 dark:text-violet-400 hover:underline inline-flex items-center gap-1"
-              >
-                Abrir Kanban
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-
-            {metrics.activeActionsCount > 0 ? (
-              <>
-                <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
-                  {metrics.actionsCompleted > 0 && (
-                    <div
-                      className="bg-emerald-500 h-full"
-                      style={{
-                        width: `${(metrics.actionsCompleted / metrics.activeActionsCount) * 100}%`,
-                      }}
-                      title={`Concluídas: ${metrics.actionsCompleted}`}
-                    />
-                  )}
-                  {metrics.actionsInProgress > 0 && (
-                    <div
-                      className="bg-sky-500 h-full"
-                      style={{
-                        width: `${(metrics.actionsInProgress / metrics.activeActionsCount) * 100}%`,
-                      }}
-                      title={`Em andamento: ${metrics.actionsInProgress}`}
-                    />
-                  )}
-                  {metrics.actionsPending > 0 && (
-                    <div
-                      className="bg-slate-400 dark:bg-slate-500 h-full"
-                      style={{
-                        width: `${(metrics.actionsPending / metrics.activeActionsCount) * 100}%`,
-                      }}
-                      title={`Pendentes: ${metrics.actionsPending}`}
-                    />
-                  )}
-                  {metrics.actionsOverdue.length > 0 && (
-                    <div
-                      className="bg-rose-500 h-full"
-                      style={{
-                        width: `${(metrics.actionsOverdue.length / metrics.activeActionsCount) * 100}%`,
-                      }}
-                      title={`Atrasadas: ${metrics.actionsOverdue.length}`}
-                    />
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    {metrics.actionsCompleted} concluídas
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-sky-500" />
-                    {metrics.actionsInProgress} em andamento
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-slate-400" />
-                    {metrics.actionsPending} pendentes
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    {metrics.actionsOverdue.length} atrasadas
-                  </span>
-                </div>
-              </>
-            ) : (
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                Nenhum plano de ação ativo cadastrado.
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ==================== 4. NAVEGAÇÃO MODULAR (4 ÁREAS DO PORTAL) ==================== */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-slate-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Módulos do Sistema
+      {/* ==================== 2. GRADE DE SEÇÕES PARA SELECIONAR ==================== */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Escolha uma Seção
             </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Clique em uma seção para entrar ou selecione diretamente uma opção desejada.
+            </p>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {sections.length} áreas disponíveis para o seu perfil
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
+            {sections.length} {sections.length === 1 ? 'seção disponível' : 'seções disponíveis'}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {sections.map((section) => {
             const style = SECTION_STYLES[section.accent];
-            const SectionIcon = SECTION_ICONS[section.id];
+            const SectionIcon = section.icon;
+            const entryPath = getSectionEntryPath(section);
+            const stats = getSectionStats(section.id);
 
             return (
-              <div key={section.id} className="surface-card overflow-hidden flex flex-col">
+              <div
+                key={section.id}
+                className={`surface-card relative overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 ${style.cardHover}`}
+              >
                 <div className={`h-1.5 w-full bg-gradient-to-r ${style.topBar}`} />
+                <div
+                  className={`pointer-events-none absolute -top-14 -right-14 w-36 h-36 rounded-full blur-2xl ${style.glow}`}
+                />
 
-                <div className="p-5 space-y-4 flex-1 flex flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className={`p-2.5 rounded-xl border shrink-0 ${style.iconBox}`}>
-                        <SectionIcon className="w-5 h-5" />
+                <div className="relative p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    {/* Cabeçalho clicável da Seção */}
+                    <Link to={entryPath} className="group block space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div
+                          className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${style.iconBox}`}
+                        >
+                          <SectionIcon className="w-6 h-6" />
+                        </div>
+                        {section.badge && (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${style.badge}`}
+                          >
+                            {section.badge}
+                          </span>
+                        )}
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-snug group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition-colors">
                           {section.title}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                           {section.subtitle}
                         </p>
                       </div>
-                    </div>
-                    {section.badge && (
-                      <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${style.badge}`}
-                      >
-                        {section.badge}
-                      </span>
+                    </Link>
+
+                    {/* Mini-indicadores em tempo real da seção */}
+                    {stats.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {stats.map((st) => (
+                          <span
+                            key={st.label}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                              st.tone === 'alert'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
+                                : st.tone === 'success'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200/80 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700/80'
+                            }`}
+                          >
+                            <span className="opacity-75 font-medium">{st.label}:</span>
+                            <span>{st.value}</span>
+                          </span>
+                        ))}
+                      </div>
                     )}
+
+                    {/* Prévia das opções que estarão no sidebar desta seção */}
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500">
+                        Dentro desta seção ({section.items.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {section.items.map((item) => {
+                          const ItemIcon = item.icon;
+                          return (
+                            <Link
+                              key={item.to}
+                              to={item.to}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/50 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-all ${style.pillHover}`}
+                            >
+                              <ItemIcon className={`w-3.5 h-3.5 shrink-0 ${style.pillIcon}`} />
+                              <span>{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="space-y-2 flex-1">
-                    {section.items.map((item) => {
-                      const ItemIcon = item.icon;
-                      const badge = getItemBadge(item.to);
-                      return (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          className={`group flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/90 bg-white/70 dark:bg-slate-950/40 transition-all ${style.itemHover}`}
-                        >
-                          <div className={`p-2 rounded-lg shrink-0 ${style.itemIcon}`}>
-                            <ItemIcon className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                              {item.label}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                              {item.description}
-                            </div>
-                          </div>
-                          {badge && (
-                            <span
-                              className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                badge.tone === 'alert'
-                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
-                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
-                            >
-                              {badge.label}
-                            </span>
-                          )}
-                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                        </Link>
-                      );
-                    })}
-                  </div>
+                  {/* Botão principal para entrar na seção */}
+                  <Link
+                    to={entryPath}
+                    className={`group w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${style.enterBtn}`}
+                  >
+                    <span>Entrar em {section.shortTitle}</span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
                 </div>
               </div>
             );
           })}
         </div>
       </section>
+
+      {/* ==================== 3. FAIXA COMPACTA DE PENDÊNCIAS PRIORITÁRIAS ==================== */}
+      {!loading && attentionItems.length > 0 && (
+        <section className="surface-card p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Atenção Prioritária
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Pendências mais urgentes — clique para ir direto ao item na seção correspondente.
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 shrink-0">
+              {attentionItems.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {attentionItems.slice(0, 4).map((item) => (
+              <Link
+                key={item.id}
+                to={item.to}
+                className="group flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-950/40 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        item.severity === 'critical'
+                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                    {item.code && (
+                      <span className="text-[10px] font-mono font-semibold text-slate-500">
+                        {item.code}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                    {item.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {item.subtitle}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

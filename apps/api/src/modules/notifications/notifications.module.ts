@@ -22,6 +22,8 @@ import {
   OmbudsmanStage,
   PendingNotificationsSummaryDto,
   PendingQualityAlertItemDto,
+  TASK_STATUS_LABELS,
+  TaskStatus,
 } from '@rdt/shared';
 import { DatabaseService } from '../../database/database.service';
 import {
@@ -259,6 +261,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     const items: PendingQualityAlertItemDto[] = [];
     let pendingRncCount = 0;
     let pendingOmbudsmanCount = 0;
+    let pendingTasksCount = 0;
 
     // 1. Não Conformidades (RNC) pendentes
     try {
@@ -347,14 +350,132 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // 3. Tarefas pendentes (respeitando destino Usuário Específico vs Setor)
+    try {
+      let taskSql = `
+        SELECT t.id, t.code, t.title, t.status, t.due_date, t.created_at,
+               t.assignee_id, t.handled_by_id, t.requester_id, d.name AS department_name
+        FROM tasks t
+        LEFT JOIN departments d ON d.id = t.department_id
+        WHERE t.status IN ('ABERTA', 'EM_ANDAMENTO', 'AGUARDANDO_VALIDACAO')
+      `;
+      const taskParams: unknown[] = [];
+
+      if (user.role === 'FUNCIONARIO') {
+        taskParams.push(user.id);
+        const uIdx = taskParams.length;
+        if (allowedDepts.length > 0) {
+          taskParams.push(allowedDepts);
+          const dIdx = taskParams.length;
+          taskSql += ` AND (
+            (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND (
+              t.assignee_id = $${uIdx}
+              OR t.handled_by_id = $${uIdx}
+              OR (t.assignee_id IS NULL AND t.handled_by_id IS NULL AND t.department_id = ANY($${dIdx}::uuid[]))
+            ))
+            OR (t.status = 'AGUARDANDO_VALIDACAO' AND t.requester_id = $${uIdx})
+          )`;
+        } else {
+          taskSql += ` AND (
+            (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND (t.assignee_id = $${uIdx} OR t.handled_by_id = $${uIdx}))
+            OR (t.status = 'AGUARDANDO_VALIDACAO' AND t.requester_id = $${uIdx})
+          )`;
+        }
+      } else if (user.role === 'GESTOR') {
+        taskParams.push(user.id);
+        const uIdx = taskParams.length;
+        if (allowedDepts.length > 0) {
+          taskParams.push(allowedDepts);
+          const dIdx = taskParams.length;
+          taskSql += ` AND (
+            (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND (
+              t.assignee_id = $${uIdx}
+              OR t.handled_by_id = $${uIdx}
+              OR (t.assignee_id IS NULL AND t.handled_by_id IS NULL AND t.department_id = ANY($${dIdx}::uuid[]))
+            ))
+            OR (t.status = 'AGUARDANDO_VALIDACAO' AND (
+              t.requester_id = $${uIdx}
+              OR t.superior_manager_id = $${uIdx}
+              OR (t.assignee_id IS NULL AND t.department_id = ANY($${dIdx}::uuid[]))
+            ))
+            OR (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND t.due_date < clock_timestamp() AND (
+              t.requester_id = $${uIdx}
+              OR t.superior_manager_id = $${uIdx}
+              OR (t.assignee_id IS NULL AND t.department_id = ANY($${dIdx}::uuid[]))
+            ))
+          )`;
+        } else {
+          taskSql += ` AND (
+            (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND (t.assignee_id = $${uIdx} OR t.handled_by_id = $${uIdx}))
+            OR (t.status = 'AGUARDANDO_VALIDACAO' AND (t.requester_id = $${uIdx} OR t.superior_manager_id = $${uIdx}))
+            OR (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND t.due_date < clock_timestamp() AND (t.requester_id = $${uIdx} OR t.superior_manager_id = $${uIdx}))
+          )`;
+        }
+      } else if (user.role === 'ADMIN') {
+        taskParams.push(user.id);
+        const uIdx = taskParams.length;
+        taskSql += ` AND (
+          ((t.assignee_id = $${uIdx} OR t.handled_by_id = $${uIdx}) AND t.status IN ('ABERTA', 'EM_ANDAMENTO'))
+          OR t.status = 'AGUARDANDO_VALIDACAO'
+          OR (t.status IN ('ABERTA', 'EM_ANDAMENTO') AND t.due_date < clock_timestamp())
+        )`;
+      }
+
+      taskSql += ' ORDER BY t.due_date ASC, t.created_at DESC LIMIT 30';
+      const taskRes = await this.db.query<any>(taskSql, taskParams);
+      pendingTasksCount = taskRes.rows.length;
+
+      const now = new Date();
+      const todayMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+      ).getTime();
+
+      for (const t of taskRes.rows) {
+        const due = new Date(t.due_date);
+        const dueMidnight = new Date(
+          due.getFullYear(),
+          due.getMonth(),
+          due.getDate(),
+        ).getTime();
+        const daysDiff = Math.round((todayMidnight - dueMidnight) / (24 * 60 * 60 * 1000));
+
+        let stageLabel = TASK_STATUS_LABELS[t.status as TaskStatus] || t.status;
+        if (t.status === 'AGUARDANDO_VALIDACAO') {
+          stageLabel = 'Aguardando validação';
+        } else if (daysDiff >= 1) {
+          stageLabel = `Atrasada (${daysDiff}d)`;
+        } else if (daysDiff === 0) {
+          stageLabel = 'Vence hoje';
+        }
+
+        items.push({
+          kind: 'TASK',
+          id: t.id,
+          code: t.code,
+          title: t.title,
+          stage: t.status,
+          stageLabel,
+          departmentName: t.department_name || null,
+          dueDate: due.toISOString(),
+          linkUrl: `/tasks/${t.id}`,
+          createdAt: new Date(t.created_at).toISOString(),
+        });
+      }
+    } catch {
+      // ignora se migração 019 ainda não foi aplicada
+    }
+
     items.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 
     return {
-      totalPending: pendingRncCount + pendingOmbudsmanCount,
+      totalPending: pendingRncCount + pendingOmbudsmanCount + pendingTasksCount,
       pendingRncCount,
       pendingOmbudsmanCount,
+      pendingTasksCount,
       items,
     };
   }

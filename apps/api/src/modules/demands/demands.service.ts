@@ -347,8 +347,8 @@ export class DemandsService {
     const tags = this.normalizeTags(dto.tags);
     const requesterId = dto.requesterId || user.id;
 
-    const createdIds = await this.db.transaction(async (tx) => {
-      const ids: string[] = [];
+    const createdRows = await this.db.transaction(async (tx) => {
+      const created: Array<{ id: string; code: string; departmentId: string }> = [];
       for (const deptId of targetDepartmentIds) {
         const code = await this.nextSequentialCode(tx);
 
@@ -394,13 +394,16 @@ export class DemandsService {
           tx,
         );
 
-        ids.push(row.id as string);
+        created.push({ id: row.id as string, code: row.code as string, departmentId: deptId });
       }
-      return ids;
+      return created;
     });
 
+    const createdIds = createdRows.map((r) => r.id);
     const detail = await this.getById(createdIds[0], user);
-    if (detail.assigneeId && detail.assigneeId !== user.id) {
+
+    // Notifica o usuário específico (se informado) ou todos os usuários ativos dos setores destinatários
+    if (detail.assigneeId) {
       await this.notificationsService.notifyUser({
         userId: detail.assigneeId,
         type: 'ASSIGNED',
@@ -412,7 +415,35 @@ export class DemandsService {
         linkUrl: `/demands/${detail.id}`,
         sendEmail: true,
       });
+    } else {
+      const notifiedUserIds = new Set<string>();
+      for (const item of createdRows) {
+        const membersRes = await this.db.query<{ id: string }>(
+          `SELECT DISTINCT u.id
+           FROM users u
+           LEFT JOIN user_department_access uda ON uda.user_id = u.id
+           WHERE u.is_active = true
+             AND (u.department_id = $1 OR uda.department_id = $1)`,
+          [item.departmentId],
+        );
+        const recipients = membersRes.rows
+          .map((r) => r.id)
+          .filter((uid) => uid !== user.id && !notifiedUserIds.has(uid));
+
+        for (const recipientId of recipients) {
+          notifiedUserIds.add(recipientId);
+          await this.notificationsService.notifyUser({
+            userId: recipientId,
+            type: 'ASSIGNED',
+            title: `Nova informação para o setor: ${item.code}`,
+            body: `${user.name} registrou "${detail.title}".`,
+            linkUrl: `/demands/${item.id}`,
+            sendEmail: true,
+          });
+        }
+      }
     }
+
     return { ...detail, createdIds };
   }
 

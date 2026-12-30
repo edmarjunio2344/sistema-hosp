@@ -1,7 +1,9 @@
 import {
   Award,
   BarChart3,
+  BellRing,
   BookOpen,
+  CheckSquare,
   ClipboardList,
   Compass,
   FileCheck2,
@@ -18,7 +20,13 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@rdt/shared';
 
-export type ModuleSectionId = 'quality' | 'strategy' | 'accreditation' | 'information' | 'settings';
+export type ModuleSectionId =
+  | 'tasks'
+  | 'quality'
+  | 'strategy'
+  | 'accreditation'
+  | 'information'
+  | 'settings';
 
 export interface NavItemConfig {
   to: string;
@@ -33,17 +41,43 @@ export interface ModuleSectionConfig {
   title: string;
   shortTitle: string;
   subtitle: string;
+  icon: LucideIcon;
   badge?: string;
-  accent: 'emerald' | 'violet' | 'amber' | 'indigo' | 'slate';
+  accent: 'sky' | 'emerald' | 'violet' | 'amber' | 'indigo' | 'slate';
   items: NavItemConfig[];
 }
 
 export const MODULE_SECTIONS: ModuleSectionConfig[] = [
   {
+    id: 'tasks',
+    title: 'Módulo de Tarefas',
+    shortTitle: 'Tarefas',
+    subtitle: 'Delegação de demandas por usuário, prazos, prioridades, régua automática de cobrança e validação.',
+    icon: CheckSquare,
+    badge: 'Régua Automática',
+    accent: 'sky',
+    items: [
+      {
+        to: '/tasks',
+        label: 'Tarefas & Demandas',
+        description: 'Abrir tarefas para responsáveis, acompanhar progresso, entregar e validar conclusões',
+        icon: CheckSquare,
+      },
+      {
+        to: '/tasks/executive',
+        label: 'Resumo Executivo & Régua',
+        description: 'Painel diário das 7h (atrasadas, críticas, vencem hoje e validação) e régua automática',
+        icon: BellRing,
+        roles: ['ADMIN', 'GESTOR', 'AUDITOR'],
+      },
+    ],
+  },
+  {
     id: 'quality',
     title: 'Módulo de Qualidade',
     shortTitle: 'Qualidade',
     subtitle: 'Processos, documentos, ouvidoria, riscos e não conformidades (RNC).',
+    icon: ShieldAlert,
     badge: 'Qualidade',
     accent: 'emerald',
     items: [
@@ -79,6 +113,7 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     title: 'Planejamento Estratégico',
     shortTitle: 'Estratégico',
     subtitle: 'Ciclos estratégicos, participantes, Matriz SWOT, Objetivos BSC e Planos de Ação.',
+    icon: Compass,
     badge: 'BSC & SWOT',
     accent: 'violet',
     items: [
@@ -103,6 +138,7 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     title: 'Acreditação',
     shortTitle: 'Acreditação',
     subtitle: 'Manuais ONA e normas, requisitos por processo, pré-auditoria e evidências.',
+    icon: Award,
     badge: 'ONA & Normas',
     accent: 'amber',
     items: [
@@ -127,6 +163,7 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     title: 'Gestão de Informações',
     shortTitle: 'Informações',
     subtitle: 'Comunicados, histórico de decisões entre setores, treinamentos e relatórios.',
+    icon: ClipboardList,
     accent: 'indigo',
     items: [
       {
@@ -161,6 +198,7 @@ export const MODULE_SECTIONS: ModuleSectionConfig[] = [
     title: 'Configurações',
     shortTitle: 'Configurações',
     subtitle: 'Cadastros estruturais, usuários, permissões por setor, auditoria e segurança.',
+    icon: Settings2,
     accent: 'slate',
     items: [
       {
@@ -194,7 +232,19 @@ export function getVisibleModuleSections(role: UserRole): ModuleSectionConfig[] 
   })).filter((section) => section.items.length > 0);
 }
 
+export function getSectionEntryPath(section: ModuleSectionConfig): string {
+  return section.items[0]?.to ?? '/';
+}
+
 export function isNavItemActive(pathname: string, itemTo: string): boolean {
+  if (itemTo === '/tasks') {
+    if (
+      pathname === '/tasks/executive' ||
+      pathname.startsWith('/tasks/executive/')
+    ) {
+      return false;
+    }
+  }
   if (itemTo === '/quality') {
     if (
       pathname === '/quality/processes' ||

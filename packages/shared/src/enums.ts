@@ -381,3 +381,42 @@ export const ACCREDITATION_LOG_EVENT_TYPES = [
   'EVIDENCIA_REMOVIDA',
 ] as const;
 export type AccreditationLogEventType = (typeof ACCREDITATION_LOG_EVENT_TYPES)[number];
+
+// ============================================================================
+// MÓDULO DE TAREFAS (DELEGAÇÃO, ACOMPANHAMENTO, RÉGUA DE COBRANÇA E VALIDAÇÃO)
+// ============================================================================
+export const TASK_PRIORITIES = ['BAIXA', 'MEDIA', 'ALTA', 'CRITICA'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const TASK_STATUSES = [
+  'ABERTA',
+  'EM_ANDAMENTO',
+  'AGUARDANDO_VALIDACAO',
+  'CONCLUIDA',
+  'CANCELADA',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_UPDATE_EVENT_TYPES = [
+  'CRIACAO',
+  'ASSUMIDA',
+  'COMENTARIO',
+  'STATUS_ALTERADO',
+  'PROGRESSO_ALTERADO',
+  'ENTREGA',
+  'VALIDACAO_APROVADA',
+  'VALIDACAO_DEVOLVIDA',
+  'REATRIBUICAO',
+  'COBRANCA_AUTOMATICA',
+] as const;
+export type TaskUpdateEventType = (typeof TASK_UPDATE_EVENT_TYPES)[number];
+
+export const TASK_RULER_STAGES = [
+  'DELEGATED',
+  'DUE_48H',
+  'DUE_TODAY',
+  'OVERDUE_1D',
+  'OVERDUE_3D',
+  'DELIVERED_VALIDATION',
+] as const;
+export type TaskRulerStage = (typeof TASK_RULER_STAGES)[number];
